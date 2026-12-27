@@ -2,15 +2,16 @@
 [Title( "Coworker" ), Category( "Laden" ), Icon( "badge" )]
 public sealed class CoworkerActor : Component
 {
-	public enum Step { Away, Teaching, Outside, Choosing, Entering, Inside, Leaving, Dream, DreamEnd }
+	public enum Step { Away, Teaching, Outside, Choosing, Entering, Inside, Leaving, Dream, DreamEnd, Stocking, Cold }
 	[Property] public PngSprite Sprite { get; set; }
 	[Property] public ShopDoor Door { get; set; }
 	[Property] public ShopDoor BedroomDoor { get; set; }
+	[Property] public ShelfStock Shelf { get; set; }
 	/// <summary>Pistole, hängt im Albtraum vor der Kamera.</summary>
 	[Property] public GameObject Gun { get; set; }
 	[Property] public Vector3 OutsidePlace { get; set; } = new( 205, 88, 39.5f );
-	[Property] public Vector3 InsidePlace { get; set; } = new( 160, 58, 39.5f );
-	[Property] public Vector3 DreamStart { get; set; } = new( 92, -318, 39.5f );
+	[Property] public Vector3 InsidePlace { get; set; } = new( 137, 85, 39.5f );
+	[Property] public Vector3 DreamStart { get; set; } = new( 92, -590, 159.5f );
 
 	public Step State { get; private set; }
 	public Vector3 Position { get; private set; }
@@ -21,7 +22,7 @@ public sealed class CoworkerActor : Component
 	TimeSince since, knock; int line; bool shot; float recoil; int bullets;
 
 	void Go( Step s ) { State = s; since = 0; }
-	void Face( string look ) => Sprite.Image = $"textures/people/larry_{look}.png";
+	void Face( string look ) => Sprite.Image = $"textures/people/{(State == Step.Inside && look != "true" ? "larrysit" : "larry")}_{look}.png";
 
 	public void Away() { State = Step.Away; Talking = false; if ( Sprite.IsValid() ) Sprite.Enabled = false; if ( Gun.IsValid() ) Gun.Enabled = false; if ( BedroomDoor.IsValid() ) BedroomDoor.Automatic = true; }
 
@@ -30,7 +31,20 @@ public sealed class CoworkerActor : Component
 	{
 		Away(); if ( !R.ColleagueHere ) return;
 		Face( R.ColleagueLook ); line = 0; knock = 4;
+		if ( R.LarryStays ) { R.DecideColleague( true, out _ ); Position = InsidePlace; Go( Step.Inside ); Face( R.ColleagueLook ); G.Say( Colleague.Name, R.ColleagueGreeting() ); return; }
 		if ( R.Day == 1 ) { Position = new( 150, 128, 39.5f ); Go( Step.Teaching ); } else { Position = OutsidePlace; Go( Step.Outside ); }
+	}
+
+	/// <summary>Abends steht er noch unten, wenn man ihn draußen gelassen hat. Vom Schlafzimmer aus zu sehen.</summary>
+	public void Cold() { Away(); Face( "base" ); Position = new( 96, -985, 39.5f ); Go( Step.Cold ); }
+
+	PngSprite gap; bool placed; TimeSince idle; float wait = 4;
+	/// <summary>Regal auffüllen, solange niemand den Weg kreuzt.</summary>
+	void LookForWork()
+	{
+		if ( !Shelf.IsValid() || Shelf.NextGap is not { } g || idle < wait || G.Phase != Phase.Day || G.AgentHere || G.InAftermath || G.Trouble is not null ) return;
+		if ( G.Customer.State is not (CustomerVisual.Move.Standing or CustomerVisual.Move.Away) ) return;
+		gap = g; placed = false; Go( Step.Stocking ); Face( R.ColleagueLook );
 	}
 
 	/// <summary>Wartet er noch auf eine Entscheidung?</summary>
@@ -58,7 +72,7 @@ public sealed class CoworkerActor : Component
 	}
 
 	// ------------------------------------------------------------ Albtraum
-	public void BeginDream() { Away(); Face( "dream0" ); Position = DreamStart; line = 0; shot = false; bullets = 6; recoil = 0; BedroomDoor.Automatic = false; BedroomDoor.SetOpen( false ); Go( Step.Dream ); }
+	public void BeginDream() { Away(); Face( R.MercyDream ? "base" : "dream0" ); Position = DreamStart; line = 0; shot = false; bullets = 6; recoil = 0; BedroomDoor.Automatic = false; BedroomDoor.SetOpen( false ); Go( Step.Dream ); }
 
 	public void Shoot()
 	{
@@ -66,9 +80,9 @@ public sealed class CoworkerActor : Component
 		bullets--; recoil = 1; Sfx.Play( "shot", 1, Game.Random.Float( .96f, 1.04f ) ); G.Flicker( .2f );
 		var cam = G.Camera; var to = Position - cam.WorldPosition; var fwd = cam.WorldRotation.Forward;
 		// Treffer, wenn der Strahl die Karte trifft (etwa 18 breit, 70 hoch)
-		var flat = to.WithZ( 0 ).Length; var side = (fwd.WithZ( 0 ).Normal * flat - to.WithZ( 0 )).Length; var height = cam.WorldPosition.z + fwd.z / MathF.Max( .05f, fwd.WithZ( 0 ).Length ) * flat;
+		var flat = to.WithZ( 0 ).Length; var side = (fwd.WithZ( 0 ).Normal * flat - to.WithZ( 0 )).Length; var height = cam.WorldPosition.z - ShopPlayer.Upstairs + fwd.z / MathF.Max( .05f, fwd.WithZ( 0 ).Length ) * flat;
 		if ( side > 17 || height is < 2 or > 76 ) return;
-		shot = true; Position += to.WithZ( 0 ).Normal * MathF.Max( 0, 74 - flat ); Face( "base" ); G.Say( "", "", Colleague.DreamShot ); Go( Step.DreamEnd );
+		shot = true; Position += to.WithZ( 0 ).Normal * MathF.Max( 0, 74 - flat ); Face( "base" ); G.Say( "", "", R.MercyDream ? Colleague.MercyShot : Colleague.DreamShot ); Go( Step.DreamEnd );
 	}
 
 	protected override void OnUpdate()
@@ -83,7 +97,16 @@ public sealed class CoworkerActor : Component
 				var k = MathX.Clamp( (since - .3f) / 2.4f, 0, 1 ); var from = Position; var mid = new Vector3( 172, 88, 39.5f );
 				p = R.Day == 1 ? Vector3.Lerp( from, InsidePlace, k ) : k < .45f ? Vector3.Lerp( from, mid, k / .45f ) : Vector3.Lerp( mid, InsidePlace, (k - .45f) / .55f );
 				p.z += MathF.Abs( MathF.Sin( since * 6 ) ) * 1.4f * (k < 1 ? 1 : 0); if ( k > .55f ) Door.SetOpen( false );
-				if ( k >= 1 ) { Position = InsidePlace; Go( Step.Inside ); }
+				if ( k >= 1 ) { Position = InsidePlace; Go( Step.Inside ); Face( R.ColleagueLook ); }
+				break;
+			case Step.Inside: LookForWork(); break;
+			case Step.Cold: light = .42f; if ( G.Phase != Phase.Night ) { Away(); return; } break;
+			case Step.Stocking:
+				if ( !gap.IsValid() ) { gap = null; Go( Step.Inside ); Face( R.ColleagueLook ); break; }
+				var front = new Vector3( 196, gap.WorldPosition.y, 39.5f ); var way = InsidePlace.Distance( front ) / 85; var walk = since < way ? since / way : since < way + 1.1f ? 1 : 1 - (since - way - 1.1f) / way;
+				if ( !placed && since > way + .7f ) { placed = true; Shelf.Fill( gap, R.StocksWrong ); Sfx.Play( "paper", .35f, .8f ); }
+				p = Vector3.Lerp( InsidePlace, front, MathX.Clamp( walk, 0, 1 ) ); if ( since < way || since > way + 1.1f ) p.z += MathF.Abs( MathF.Sin( since * 6 ) ) * 1.3f;
+				if ( since > way * 2 + 1.1f ) { gap = null; idle = 0; wait = Game.Random.Float( 3, 7 ); p = InsidePlace; Go( Step.Inside ); Face( R.ColleagueLook ); }
 				break;
 			case Step.Leaving: var q = since / 3f; p = Position + new Vector3( q * 50, q * 190, 0 ); light = .6f * (1 - q * .6f); if ( q >= 1 ) { Away(); return; } break;
 			case Step.Dream: Dream(); if ( State == Step.Away ) return; p = Position; light = .34f; roll = MathF.Sin( Time.Now * .5f ) * 4; break;
@@ -100,15 +123,16 @@ public sealed class CoworkerActor : Component
 		if ( Gun.Enabled ) { var r = G.Camera.WorldRotation; Gun.WorldPosition = cam + r * new Vector3( 17 - recoil * 3, -5.5f, -5.2f + MathF.Sin( Time.Now * 1.6f ) * .12f ); Gun.WorldRotation = r * Rotation.From( -recoil * 24, 3, 0 ); }
 	}
 
+	string[] Lines => R.MercyDream ? Colleague.MercyDream : Colleague.Dream;
 	void Dream()
 	{
 		var cam = G.Camera; var to = (Position - cam.WorldPosition).WithZ( 0 ); var watched = cam.WorldRotation.Forward.WithZ( 0 ).Normal.Dot( to.Normal ) > .72f;
-		if ( since > 1.5f && line == 0 ) { line = 1; G.Say( Colleague.Name, Colleague.Dream[0] ); knock = 0; }
-		if ( line is > 0 and < 5 && knock > 6.5f ) { knock = 0; G.Say( Colleague.Name, Colleague.Dream[line++] ); }
+		if ( since > 1.5f && line == 0 ) { line = 1; G.Say( Colleague.Name, Lines[0] ); knock = 0; }
+		if ( line is > 0 and < 5 && knock > 6.5f ) { knock = 0; G.Say( Colleague.Name, Lines[line++] ); }
 		if ( since < 3 ) return;
 		// schleicht, solange man hinsieht; rückt vor, sobald man wegsieht
 		Position -= to.Normal * Time.Delta * (watched ? 2.6f + since * .16f : 46); var d = to.Length;
-		Face( d > 105 ? "dream0" : d > 78 ? "dream1" : d > 54 ? "dream2" : "dream3" );
-		if ( d < 30 ) { G.Say( "", "", Colleague.DreamCaught ); Sfx.Play( "stinger", 1 ); Go( Step.DreamEnd ); }
+		if ( R.MercyDream ) Face( "base" ); else Face( d > 105 ? "dream0" : d > 78 ? "dream1" : d > 54 ? "dream2" : "dream3" );
+		if ( d < 30 ) { G.Say( "", "", R.MercyDream ? Colleague.MercyCaught : Colleague.DreamCaught ); if ( !R.MercyDream ) Sfx.Play( "stinger", 1 ); Go( Step.DreamEnd ); }
 	}
 }

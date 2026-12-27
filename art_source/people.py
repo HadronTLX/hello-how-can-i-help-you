@@ -52,11 +52,19 @@ PEOPLE = {
  # Kollege
  "larry":   P(skin=(208,160,126), hair=(104,68,42), style="short", cloth=(46,86,62), shirt=(40,46,52), w=.86, h=1.1, jaw=.9, nose=1.05, build=.9, mouth=1.05, eye=1.12, lid=.1, iris=(58,34,28), comic=True),
  "pastor":  P(skin=(204,158,128), hair=(26,20,20), style="short", cloth=(24,22,24), shirt=(24,22,24), w=.92, h=1.02, jaw=.9, nose=.95, build=.92, mouth=1.25, eye=.95, lid=.13, iris=(104,34,26), priest=True),
+ # Männer der Agentur, Behörde, Straße
+ "agent":   P(skin=(206,176,160), hair=(22,20,22), style="short", cloth=(20,20,24), shirt=(206,204,198), w=.9, h=1.08, jaw=1.02, nose=1.0, mouth=.8, build=1.02, lid=.03, tie=(16,14,18)),
+ "vogel":   P(skin=(204,164,140), hair=(120,104,84), style="bald", cloth=(94,88,70), shirt=(190,186,168), w=.9, h=1.04, jaw=.84, nose=1.3, mouth=.75, build=.86, glasses=True, age=.6, tie=(92,30,30)),
+ "anton":   P(skin=(168,124,98), hair=(128,120,108), style="long", cloth=(66,56,44), shirt=(84,80,66), hat="beanie", hatcol=(70,52,48), beard=True, w=.94, jaw=1.0, nose=1.2, build=1.0, age=1.0, lid=.02),
+ "wachmann":P(skin=(200,152,126), hair=(96,88,80), style="short", cloth=(34,42,62), shirt=(120,132,150), hat="cap", hatcol=(26,32,50), jaw=1.14, nose=1.25, w=1.04, build=1.26, age=.7, lid=.04, tie=(20,24,36)),
  # Fernsehen
  "sprecherin":P(skin=(214,178,160), hair=(196,170,116), style="bob", cloth=(110,36,44), shirt=(214,208,198), w=.93, jaw=.86, nose=.88, build=.88, eye=1.1, lid=.14),
 }
 DOUBLE = dict(double3="patchy+teeth+peel", double4="teeth+eyes+peel", double5="teeth")
-VARIANTS = ["base", "hat", "shades", "patchy", "teeth", "peel", "eyes", "true"]
+VARIANTS = ["base", "hat", "shades", "patchy", "teeth", "peel", "eyes", "true", "angry"]
+PARTS = dict(eyes=(-.6, .6, -.36, .54), teeth=(-.52, .52, -.98, -.2), hair=(-.92, .92, .3, 1.68), skin=(-.05, 1.0, -.72, .07))   # Bildausschnitte für die Untersuchung
+BAD = dict(eyes="eyes", teeth="teeth", hair="patchy", skin="peel")
+CLOSE = os.path.join(OUT, "..", "closeup")
 
 # ---------------------------------------------------------------- SDF
 def ln(x, y, z): return np.sqrt(x*x + y*y + z*z)
@@ -164,9 +172,10 @@ def scene(p, c, var, sd):
         t = smin(t, np.maximum(cap(p, (0, -2.6, -.15), (0, -5.2, -.15), .62)-.62*np.clip((-2.6-y)/2.4, 0, 1)-.04*np.sin(x*11), -5.3-y)*.7, .3)
     else:
         t = smin(t, ell(p, (0, -3.45, -.15), (.98*bu, .75, .56)), .25)
-        t = smin(t, cap(q, (.42*bu, -3.7, -.15), (.45*bu, -5.15, -.12), .3)+.02*np.sin(y*9+sd), .1)
+        if c.get("sit"): t = smin(smin(t, cap(q, (.42*bu, -3.62, -.1), (.52*bu, -3.62, 1.15), .33), .12), cap(q, (.52*bu, -3.7, 1.15), (.5*bu, -5.1, .95), .27), .12)
+        else: t = smin(t, cap(q, (.42*bu, -3.7, -.15), (.45*bu, -5.15, -.12), .3)+.02*np.sin(y*9+sd), .1)
     out.append((t, CLOTH))
-    out.append((ell(q, (.47*bu, -5.24, .1), (.27, .16, .46)), HAT))
+    out.append((ell(q, (.47*bu, -5.24, 1.15 if c.get("sit") else .1), (.27, .16, .46)), HAT))
     out.append((ell(q, (1.42*bu, -4.33, .06), (.17, .3, .2)), SKIN))
     p = P0; q = (ax, y, z)
     if c.get("priest") and "nocat" not in var:      # Gisela, Katze ohne Fell, auf dem Arm
@@ -212,11 +221,55 @@ def dither(rgb, levels=13, amt=1.0):
     b = np.tile(BAYER, (h//4+1, w//4+1))[:h, :w, None]
     return np.clip(np.round(rgb*(levels-1) + b*amt)/(levels-1), 0, 1)
 
+def closeup(part, bad, col, mat, x, y, z, ax, p, c, sd, gr, my):
+    """Feinheiten, die man nur aus der Nähe sieht."""
+    sk, ey, ha = mat == SKIN, mat == EYE, mat == HAIR; w = c["w"]; f = lambda *a: np.array(a, F)/255
+    pore = noise3(p, 70, sd)*noise3(p, 53, sd+3); col[sk] *= (1-.22*np.clip(pore[sk]*2-.35, 0, 1))[:, None]
+    fine = noise3(p, 95, sd+9); col[sk] *= (1+.05*fine[sk])[:, None]
+    xs = x+.045*np.sin(y*1.6+sd); ex = .3*w; sx, sy = np.abs(xs)-ex, y-.055; r = np.hypot(sx, sy)/c["eye"]; an = np.arctan2(sy, sx*np.sign(xs))
+    if part == "eyes":
+        vein = np.abs(np.sin(an*(9 if bad else 6)+3*noise3(p, 16, sd))) < (.12 if bad else .06); m = ey & vein & (r > (.112 if bad else .085)); col[m] = f(28, 6, 12) if bad else f(176, 84, 76)
+        if bad:
+            for k in range(5): a = k*1.256+sd; m = ey & (np.hypot(sx-.058*np.cos(a), sy-.058*np.sin(a)) < .013); col[m] = f(196, 60, 44)      # Pupillen in der Pupille
+            col[ey & (np.hypot(sx, sy) < .017)] = f(230, 214, 160)
+            tear = sk & (z > .2) & (np.abs(np.abs(xs)-ex-.05-.02*np.sin(y*22)) < .013) & (y < -.05); col[tear] = f(16, 8, 12)
+        else:
+            i = ey & (r < .066) & (r > .032); col[i] *= (1+.45*np.sin(an[i]*24+3*np.sin(an[i]*7)))[:, None]; col[ey & (np.hypot(sx+.025, sy-.03) < .014)] = f(250, 250, 244)
+    if part == "teeth":
+        m = .24*c["mouth"]*(1.65 if bad else 1.12); bend = .32*x*x if bad else .1*x*x; yy = y-my-bend; hh = .125 if bad else .07; mo = sk & (z > .2) & ((x/m)**2+(yy/hh)**2 < 1); col[mo] = f(38, 10, 12)
+        if bad:
+            for row, (yc, th, fr, shade) in enumerate(((.062, .046, 66, 1), (-.058, .046, 58, .92), (.012, .024, 84, .6), (-.016, .018, 92, .45))):      # vier Reihen
+                jag = .02*np.sin(x*fr*.5+row*2)+.01*np.sin(x*31+row); t = mo & (np.abs(yy-yc-jag*.5) < th*.72) & (np.abs(np.sin(x*fr+row)) > .22); col[t] = f(206, 188, 140)*shade*(1-.3*np.clip(gr[t, None], 0, 1))
+            gum = mo & (np.abs(np.abs(yy)-.105) < .022); col[gum] = f(150, 34, 40)
+            bl = sk & (np.abs(x-.1-.015*np.sin(y*30)) < .014) & (y < my-.08) & (z > .1); col[bl] = f(110, 16, 18)
+        else:
+            t = mo & (yy > -.018) & (np.abs(np.sin(x*27)) > .11); col[t] = f(222, 214, 192)*(1+.08*gr[t, None]); col[mo & (yy < -.03)] = f(150, 74, 74)
+    if part == "hair":
+        col[ha] *= (1+.35*np.sin(x[ha]*210+9*np.sin(y[ha]*7+x[ha]*4)))[:, None]; sc = sk & (y > .5)
+        if bad:
+            col[sc] = col[sc]*f(226, 196, 186)+f(16, 4, 4); seam = np.abs(x-.16-.05*np.sin(y*9)); s_ = sk & (y > .42) & (seam < .014); col[s_] = f(70, 8, 12)
+            st_ = sk & (y > .42) & (seam < .075) & (np.abs(np.sin(y*36)) > .93); col[st_] = f(120, 124, 128)      # Klammern
+            wet = sk & (y > .45) & (noise3(p, 7, sd+5) > .5); col[wet] = f(136, 52, 46)
+        else: d_ = sc & (np.abs(np.sin(x*90+5*noise3(p, 5, sd))) > .9); col[d_] = col[d_]*.6+np.array(c["hair"], F)/255*.4
+    if part == "skin":
+        if bad:
+            k = noise3(p, 5.2, sd+1)+.4*noise3(p, 15, sd); e = np.hypot((x-.5)/.26, (y+.36+.12*np.sin(x*9))/.2)+.22*k; a = sk & (e < .82); b = sk & (e >= .82) & (e < 1.0)
+            col[a] = f(112, 30, 32)*(1+.5*gr[a, None]); fib = a & (np.abs(np.sin(x*60+y*24+4*k)) > .8); col[fib] = f(190, 92, 80); deep = a & (e < .34); col[deep] = f(8, 4, 6)
+            col[b] = f(236, 216, 188); an_ = np.arctan2(y+.36, x-.5); sti = sk & (e > .74) & (e < 1.2) & (np.abs(np.sin(an_*8)) > .95); col[sti] = f(24, 20, 22)      # Faden
+            g_ = a & (np.hypot(x-.5, (y+.4)*1.2) < .035); col[g_] = f(214, 200, 120)      # etwas schaut zurück
+        else:
+            for k in range(7): rr = np.random.default_rng(int(sd*100)+k); q = rr.random(2); m = sk & (np.hypot(x-.2-.6*q[0], y+.62-.6*q[1]) < .010+.007*q[0]); col[m] *= .62      # Leberflecken
+
 def render(args):
-    name, var = args; label = var
+    name, var = args[:2]; label = var; part = args[2] if len(args) > 2 else None
     if name.startswith("double"): label, var = "base", DOUBLE[name]
-    c = PEOPLE[name]; sd = (zlib.crc32(name.encode()) % 1000)/100
-    u, v = np.meshgrid(np.linspace(-1.8, 1.8, W, dtype=F), np.linspace(1.78, -5.42, H, dtype=F))
+    if name == "larrysit": c = {**PEOPLE["larry"], "sit": True}
+    else: c = PEOPLE[name]
+    if part: c = {**c, "hat": None, "glasses": False, "beard": c["beard"] and part != "skin"}      # Hut und Brille ab
+    if "angry" in var: c = {**c, "lid": -.02, "mouth": c["mouth"]*.92}
+    W, H = (480, 360) if part else (300, 600)
+    sd = (zlib.crc32(name.encode()) % 1000)/100
+    u, v = np.meshgrid(*[np.linspace(*r, dtype=F) for r in (((PARTS[part][0], PARTS[part][1], W), (PARTS[part][3], PARTS[part][2], H)) if part else ((-1.8, 1.8, W), (1.78, -5.42, H)))])
     u, v = u.ravel(), v.ravel()
     cam = 9.
     dx, dy, dz = u/cam, (v+.4)/cam, -np.ones_like(u)
@@ -254,7 +307,7 @@ def render(args):
     rd = np.exp(-(((ax-.45)/.2)**2+((y+.25)/.18)**2))
     col[sk] *= (1-rd[sk, None]*np.array([0, .13, .13], F))
     m = .24*c["mouth"]*(1.65 if "teeth" in var else 1)
-    bend = .32*x*x if "teeth" in var else -.12*x*x
+    bend = .32*x*x if "teeth" in var else -.55*x*x+.03 if "angry" in var else -.12*x*x
     yy = y-my-bend
     lips = sk & (z > .3) & ((x/(m*1.08))**2+(yy/.1)**2 < 1)
     col[lips] *= np.array([.82, .66, .66], F)
@@ -266,7 +319,9 @@ def render(args):
     elif "true" in var:
         put(sk & (((x/.27)**2+((y+.86)/.46)**2) < 1.05) & (z < .62), (14, 4, 6))
     else: put(slit, (44, 20, 20))
-    br = sk & (z > .3) & (np.abs(y-.33-.10*np.cos((ax-.3)*5)+.06) < .032) & (ax > .13) & (ax < .52)
+    br = sk & (z > .3) & (np.abs(y-(.33+.10*np.cos((ax-.3)*5)-.06 if "angry" not in var else .2+.34*(ax-.13))) < (.032 if "angry" not in var else .042)) & (ax > .13) & (ax < .52)
+    if "angry" in var:
+        col[sk] *= np.array([1.06, .8, .78], F); fz_ = sk & (z > .3) & (np.abs(ax-.045) < .012) & (y > .2) & (y < .42); col[fz_] *= .5
     if "true" not in var: col[br] = col[br]*.35+np.array(c["hair"], F)/255*.5
     if c["style"] == "bald" or True:
         st = sk & (y < -.3) & (y > -1.0) & (c["build"] > .95)
@@ -323,6 +378,8 @@ def render(args):
     col[ha] *= (1+.35*np.sin(x[ha]*38+3*np.sin(y[ha]*5)))[:, None]
     hb = (mat == HAT) & (c["hat"] == "wide") & ("hat" not in var) & (y > .68) & (y < .86) & (np.abs(x) < .95)
     col[hb] *= .35
+    if c.get("tie"): col[cl & (z > 0) & (ax < .075+.03*np.clip(-y-1.5, 0, 1)) & (y < -1.42) & (y > -2.62)] = np.array(c["tie"], F)/255
+    if part: closeup(part, var != "base", col, mat, x, y, z, ax, p, c, sd, gr, my)
     # Licht: Neonroehre oben, kaltes Streulicht, Kantenlicht vom Fernseher
     def lam(L): L = np.array(L, F); L = L/np.linalg.norm(L); return np.clip(n[0]*L[0]+n[1]*L[1]+n[2]*L[2], 0, 1)
     key = lam((.35, .75, .75)); fill = lam((-.7, -.25, .6)); rim = lam((.95, .1, -.15))**1.5
@@ -346,6 +403,10 @@ def render(args):
     img[hi] = np.clip(rgb, 0, 1)**.82; al[hi] = 1
     img = img.reshape(H, W, 3); al = al.reshape(H, W)
     g = img.mean(-1, keepdims=True); img = dither(g+(img-g)*.8)
+    if part:
+        os.makedirs(CLOSE, exist_ok=True); v_ = np.hypot(*np.meshgrid(np.linspace(-1, 1, W), np.linspace(-1, 1, H)))[..., None]
+        full = (img*al[..., None]+np.array([.05, .06, .055], F)*(1-al[..., None]))*np.clip(1.32-.62*v_**2, .15, 1)
+        Image.fromarray((np.clip(full, 0, 1)*255).astype(np.uint8)).save(os.path.join(CLOSE, f"{name}_{part}_{'ok' if var == 'base' else 'bad'}.png")); return name, var
     # dunkler Rand um die Figur
     pad = np.zeros_like(al)
     for sx, sy in ((1,0),(-1,0),(0,1),(0,-1)): pad = np.maximum(pad, np.roll(np.roll(al, sx, 1), sy, 0))
@@ -358,11 +419,20 @@ def render(args):
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if a in PEOPLE] or list(PEOPLE)
     jobs = [(n, v) for n in names for v in VARIANTS if not (n == "sprecherin" and v not in ("base", "eyes", "teeth", "true"))
-            and not (n.startswith("double") and v != "base") and n not in ("larry", "pastor") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true"))]
+            and not (n.startswith("double") and v != "base") and n not in ("larry", "pastor", "agent", "vogel", "anton", "wachmann") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true"))]
     if "larry" in names: jobs += [("larry", v) for v in ("base", "frown", "eyes", "teeth", "true")]+[("pastor", v) for v in ("base", "eyes", "teeth", "true")]
+    TOWN = [n for n in PEOPLE if n not in ("player", "larry", "pastor", "sprecherin", "agent", "vogel", "anton", "wachmann") and not n.startswith("double")]
+    jobs = [j for j in jobs if j[1] != "angry" or j[0] in TOWN]
+    for n in ("agent", "vogel", "anton", "wachmann"): jobs += [(n, "base")] if n in names else []
+    if "wachmann" in names: jobs += [("wachmann", "teeth")]
+    if "agent" in names: jobs += [("agent", "shades")]
+    if "larry" in names: jobs += [("larrysit", v) for v in ("base", "frown", "eyes", "teeth", "true")]
+    jobs += [(n, v, q) for n in names if n in TOWN for q in PARTS for v in ("base", BAD[q])]
+    if "--neu" in sys.argv: jobs = [j for j in jobs if len(j) > 2 or j[1] == "angry" or j[0] in ("agent", "vogel", "anton", "larrysit", "wachmann")]
+    if "--probe" in sys.argv: jobs = [j for j in jobs if len(j) > 2 or j[1] == "angry"]
     with Pool(max(1, (os.cpu_count() or 4)-2)) as pool:
         for i, r in enumerate(pool.imap_unordered(render, jobs)): pass
-    if "larry" in names:      # im Traum trägt er einen Heiligenschein
+    if ("pastor", "base") in jobs:      # im Traum trägt er einen Heiligenschein
         from PIL import ImageDraw
         for i, v in enumerate(("base", "eyes", "teeth", "true")):
             src = os.path.join(OUT, f"pastor_{v}.png"); im = Image.open(src).copy(); bg = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(bg)

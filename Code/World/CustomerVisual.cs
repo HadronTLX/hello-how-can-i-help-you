@@ -6,10 +6,13 @@
 public sealed class CustomerVisual : Component
 {
 	public enum Move { Away, Approaching, Waiting, Entering, Standing, Leaving, Taken }
-	public const float ApproachTime = 3.2f, EnterTime = 2.6f, LeaveTime = 4f;
+	public const float ApproachTime = 3.2f, EnterTime = 2.6f, LeaveTime = 4f, TakeTime = 6.2f;
 
 	[Property] public PngSprite Sprite { get; set; }
 	[Property] public ShopDoor Door { get; set; }
+	/// <summary>Die zwei Männer, die jemanden abholen.</summary>
+	[Property] public PngSprite GuardA { get; set; }
+	[Property] public PngSprite GuardB { get; set; }
 	/// <summary>Weg von der Straße bis zur Theke. Punkt 1 ist der Warteplatz vor der Tür.</summary>
 	[Property] public List<Vector3> Path { get; set; } = new();
 	public Move State { get; private set; }
@@ -22,6 +25,8 @@ public sealed class CustomerVisual : Component
 	public void Hide() { Go( Move.Away ); if ( Door.IsValid() ) Door.SetOpen( false ); }
 	/// <summary>Zeigt für einen Augenblick das wahre Gesicht.</summary>
 	public void Flash( string image, float seconds ) { flash = image; flashUntil = seconds; Sprite.Image = image; }
+	/// <summary>Anderes Gesicht aufsetzen, ohne sich zu bewegen.</summary>
+	public void Show( string image ) { normal = image; flash = null; Sprite.Image = image; }
 	void Go( Move m ) { State = m; since = 0; }
 
 	/// <summary>Position auf dem Weg, a und b sind Wegpunkte, k = 0..1 nach Strecke.</summary>
@@ -31,6 +36,13 @@ public sealed class CustomerVisual : Component
 		var d = total * MathX.Clamp( k, 0, 1 );
 		for ( var i = a; i < b; i++ ) { var l = Path[i].Distance( Path[i + 1] ); if ( d <= l || i == b - 1 ) return Vector3.Lerp( Path[i], Path[i + 1], l > 0 ? d / l : 1 ); d -= l; }
 		return Path[b];
+	}
+
+	void Guard( PngSprite s, Vector3 coming, Vector3 holding, float t )
+	{
+		if ( !s.IsValid() ) return;
+		var p = t < 2.1f ? coming : Vector3.Lerp( coming, holding, MathX.Clamp( (t - 2.1f) * 3, 0, 1 ) ); p.z = 41 + MathF.Abs( MathF.Sin( t * 8 ) ) * (t is > 2.1f and < 3.2f ? .3f : 1.8f); var cam = Scene.Camera; var l = MathX.Lerp( .8f, .35f, MathX.Clamp( (p.x - 170) / 40, 0, 1 ) );
+		s.Enabled = t > .5f; s.WorldPosition = p; s.WorldRotation = Rotation.FromYaw( Rotation.LookAt( (p - cam.WorldPosition).WithZ( 0 ) ).Yaw() ); s.Tint = new Color( l, l, l );
 	}
 
 	protected override void OnUpdate()
@@ -54,10 +66,15 @@ public sealed class CustomerVisual : Component
 				if ( q >= 1 ) { Door.SetOpen( false ); Go( Move.Away ); }
 				break;
 			case Move.Taken:
-				var d = MathX.Clamp( (t - .9f) / .7f, 0, 1 ); pos += new Vector3( MathF.Sin( t * 60 ) * .6f, MathF.Sin( t * 71 ) * .8f, -95 * d * d ); roll = 16 * d;
-				if ( d >= 1 ) Go( Move.Away );
+				// herein, zugreifen, hinausschleifen
+				var come = MathX.Clamp( (t - .5f) / 1.6f, 0, 1 ); var drag = MathX.Clamp( (t - 3.2f) / 2.8f, 0, 1 ); var fight = t is > 2f and < 3.4f ? 1.6f : t >= 3.4f ? .7f : .2f;
+				pos = Along( 0, end, 1 - drag * .8f ) + new Vector3( MathF.Sin( t * 43 ), MathF.Sin( t * 51 ) * 1.4f, 0 ) * fight; roll = MathF.Sin( t * 17 ) * 5 * fight + (t > 3.2f ? 11 : 0); if ( t > 3.2f ) pos.z -= 5;
+				Door.SetOpen( t is > .3f and < 2f || t > 3.1f && t < 5.7f );
+				Guard( GuardA, Vector3.Lerp( Path[1], Path[end] + new Vector3( 10, 19, 0 ), come ), pos + new Vector3( 8, 17, 0 ), t ); Guard( GuardB, Vector3.Lerp( Path[1] + new Vector3( 14, 10, 0 ), Path[end] + new Vector3( 12, -19, 0 ), come ), pos + new Vector3( 10, -17, 0 ), t );
+				if ( t > TakeTime ) { Door.SetOpen( false ); Go( Move.Away ); }
 				break;
 		}
+		if ( State != Move.Taken && GuardA.IsValid() ) { GuardA.Enabled = false; GuardB.Enabled = false; }
 		// draußen ist es dunkel
 		var light = MathX.Lerp( 1, .5f, MathX.Clamp( (pos.x - 170) / 40, 0, 1 ) );
 		var cam = Scene.Camera; var yaw = cam.IsValid() ? Rotation.LookAt( (pos - cam.WorldPosition).WithZ( 0 ) ).Yaw() : 0;

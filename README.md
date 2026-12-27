@@ -14,16 +14,17 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 | Taste | Aktion |
 |---|---|
 | WASD, Maus | laufen und umsehen (an der Kasse: aufstehen) |
-| E | benutzen: Tür aufschließen, Kasse, Fernseher, Fenster, Spiegel, Bett |
+| E | benutzen: Tür aufschließen, Kasse, Fernseher, Fenster, Spiegel, Laptop, Herd, kleiner Fernseher, Bett |
 | Tab | Notizbuch |
-| Ware anklicken | nachfragen (1 Energie) |
+| Ware anklicken | nachfragen (kostet Geduld) |
 | 1 | abkassieren |
 | 2 | melden |
-| 3 | ausführlich reden (4 Energie) |
+| 3 | reden: vier Fragen zur Wahl (kostet Geduld) |
+| 4 | untersuchen: Augen, Zähne, Haare, Haut (2 Energie), dann Maustaste gedrückt halten |
 | Q | Koingstrong trinken (kostet Geld, gibt 4 Energie) |
 | Leertaste | weiter |
-| 1 bis 5 | nachts und morgens an der Glastür: Fragen stellen, entscheiden |
-| linke Maustaste | benutzen, im Albtraum schießen |
+| 1 bis 6 | nachts und morgens an der Glastür: Fragen stellen, entscheiden |
+| linke Maustaste | benutzen, im Albtraum schießen und wenn nachts jemand hereinkommt |
 
 ## Ändern
 
@@ -31,8 +32,17 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 - `Code/Logic/ItemTalk.cs`: Kommentare zu den Waren
 - `Code/Logic/Double.cs`: der Doppelgänger, alles was er nachts sagt
 - `Code/Logic/Colleague.cs`: Larry, der Kollege, und der Albtraum
-- `Code/Logic/Mission.cs`: der geheime Auftrag im Intro
+- `Code/Logic/Agent.cs`: der Mann im schwarzen Anzug (Tag 1 und Tag 7)
+- `Code/Logic/Lore.cs`: die Wahrheit in 20 Fundstücken, Begegnungen mit Doppelgängern, Geschichten der Überlebenden, der Film, die Treppe
+- `Code/Logic/GuardTalk.cs`: Uwe, der Wachmann
+- `Code/World/TrainRide.cs`: das Ende im Zug
+- `Code/Logic/Town.cs`: Adressen, letzte Worte und Häuser aller Bewohner, Texte zur Untersuchung
+- `Code/Logic/Trouble.cs`: Laptop-Angebote und Spiegeltexte (Ereignisse stehen in `Run.cs`)
 - `Code/Logic/Catalog.cs`: Produkte, Werbung, Anzeichen, Tage
 - `Code/Logic/Run.cs`: Regeln, Preise, Energie
 - `Assets/textures`: PNGs von Kunden, Produkten und TV (gleicher Dateiname = sofort ausgetauscht)
 - `art_source`: Python-Skripte, die PNGs und Sounds erzeugen
+
+## Ideen für später
+
+- Aufnahmen einer Überwachungskamera: die Stadt bei Nacht

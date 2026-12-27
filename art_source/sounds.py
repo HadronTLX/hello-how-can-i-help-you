@@ -37,3 +37,21 @@ t = T(6.); save("breath", lp(r.normal(size=t.size), 900)*(np.clip(np.sin(2*np.pi
 t = T(3.); save("siren", lp(np.sign(np.sin(2*np.pi*np.cumsum(620+240*np.sin(2*np.pi*t*1.1))/R)), 1100)*np.minimum(1, (3-t)), .3)
 t = T(.05); save("blip_him", lp(np.sign(np.sin(2*np.pi*62*t)), 700)*np.sin(np.pi*t/.05), .4)
 t = T(1.6); save("shot", np.clip(lp(r.normal(size=t.size), 5000)*np.exp(-t*26)*6+np.sin(2*np.pi*(120*np.exp(-t*9)+34)*t)*np.exp(-t*7)*2, -1.4, 1.4)+lp(r.normal(size=t.size), 700)*np.exp(-t*4)*.8, .9)
+t = T(1.1); save("heart", np.sin(2*np.pi*(52-14*t)*t)*(np.exp(-t*14)+(t > .28)*np.exp(-np.maximum(t-.28, 0)*17)*.75)+lp(r.normal(size=t.size), 120)*np.exp(-t*9)*3, .8)
+t = T(1.8); x = np.zeros_like(t)
+for o in (.0, .16, .33, .9, 1.05, 1.22): u = np.maximum(t-o, 0); x += (t > o)*(lp(r.normal(size=t.size), 5200)-lp(r.normal(size=t.size), 1500)*.4)*np.sin(np.pi*np.clip(u/.14, 0, 1))
+save("scratch", x*(1+.6*np.sin(2*np.pi*46*t)), .4)
+t = T(5.4); x = np.zeros_like(t)
+for k in range(22): o = .4+k*.21+.03*(k % 3); u = np.maximum(t-o, 0); x += (t > o)*(lp(r.normal(size=t.size), 420)*np.exp(-u*26)*2.4+np.sin(2*np.pi*64*u)*np.exp(-u*24)*.6)
+save("boots", x+lp(r.normal(size=t.size), 1500)*((t > 3) & (t < 5.2))*.22, .7)
+t = T(7.); save("lament", sum(np.sin(2*np.pi*f*t+1.6*np.sin(2*np.pi*.31*t+f))*a for f, a in ((110, 1), (130.8, .7), (164.8, .5), (103.8, .6)))*np.sin(np.pi*np.clip(t/7, 0, 1))**1.5+lp(r.normal(size=t.size), 300)*2*np.sin(np.pi*t/7), .4)
+
+# Treppe: Lampe quietscht, hinter der Wand spricht jemand, eine Tür fällt zu
+t = T(1.4); save("creak", lp(np.sign(np.sin(2*np.pi*np.cumsum(420+170*np.sin(4.5*t)+60*np.sin(23*t))/R))*np.sin(np.pi*np.clip(t/1.3, 0, 1))**3, 2400), .22)
+t = T(10.); syl = np.clip(np.sin(2*np.pi*3.1*t+1.4*np.sin(2*np.pi*.4*t)), 0, 1)*np.clip(np.sin(2*np.pi*t/5)+.45, 0, 1); voice = np.sign(np.sin(2*np.pi*np.cumsum(104+16*np.sin(2*np.pi*.7*t)+7*np.sin(2*np.pi*2.3*t))/R))
+save("murmur", lp((voice*.5+r.normal(size=t.size)*.4)*syl, 520)+lp(r.normal(size=t.size), 200)*.5, .45)
+t = T(1.8); save("slam", (np.sin(2*np.pi*(74*np.exp(-t*3)+30)*t)*np.exp(-t*6)*2+lp(r.normal(size=t.size), 900)*np.exp(-t*20)*4), .8)
+t = T(8.); clack = np.zeros_like(t)
+for k in range(8):
+    for o in (0, .17): u = np.maximum(t-k-o, 0); clack += (t > k+o)*(lp(r.normal(size=t.size), 1300)*np.exp(-u*38)*2+np.sin(2*np.pi*88*u)*np.exp(-u*30))
+save("train", clack+lp(r.normal(size=t.size), 260)*3.4, .5)

@@ -4,7 +4,7 @@ public sealed record Product( string Id, string Name, int Price )
 	public string Image => $"textures/products/{Id}.png";
 }
 
-public enum Sign { Fleisch, Haare, Zaehne, Haut, Augen, Geruch, Echo }
+public enum Sign { Fleisch, Haare, Zaehne, Haut, Augen, Geruch, Echo, Erinnerung, Trauer, Ahnungslos }
 
 /// <summary>Ein Anzeichen, das nachts in den News bekannt wird.</summary>
 public sealed record SignInfo( Sign Sign, string Title, string News, string Note, string[] Products, string[] Looks );
@@ -39,6 +39,9 @@ public static class Catalog
 		new( Sign.Augen, "Schwarze Pupillen", "Ihre Pupillen schließen sich nicht mehr. Licht bereitet ihnen Schmerzen.", "Riesige Pupillen, vertragen kein Licht. Sonnenbrille, Augentropfen.", new[]{ "sonnenbrille", "augentropfen" }, new[]{ "eyes", "shades" } ),
 		new( Sign.Geruch, "Süßlicher Geruch", "Was sie tragen, verdirbt. Sie überdecken den Geruch.", "Riechen süßlich. Kaufen Deo, Kerzen.", new[]{ "deo", "kerzen" }, Array.Empty<string>() ),
 		new( Sign.Echo, "Echo", "Sie haben sprechen gelernt, indem sie zuhörten. Manche wiederholen sich. Manche wiederholen sich.", "Wiederholen ihre Sätze.", Array.Empty<string>(), Array.Empty<string>() ),
+		new( Sign.Erinnerung, "Fremde Erinnerungen", "Sie verwechseln, wem was passiert ist. Sie erzählen Dinge, die ein anderer erlebt hat. Vergleichen Sie mit dem, was man Ihnen erzählt hat.", "Erzählen das Leben anderer. Das Notizbuch weiß, wem es gehört.", Array.Empty<string>(), Array.Empty<string>() ),
+		new( Sign.Trauer, "Keine Trauer", "Jeder in dieser Stadt hat jemanden verloren. Wer heute nicht trauert, hat vielleicht nie jemanden gehabt.", "Trauern nicht. Oder um das Falsche.", Array.Empty<string>(), Array.Empty<string>() ),
+		new( Sign.Ahnungslos, "Sie wissen es nicht", "Die letzten halten sich für Menschen. Sie weinen echt. Man sieht es nur noch ganz aus der Nähe. Seien Sie höflich.", "Halten sich selbst für Menschen. Nur nah hinsehen hilft.", Array.Empty<string>(), Array.Empty<string>() ),
 	};
 	/// <summary>Läuft jeden Tag zwischendurch: der Drink, den man selbst trinkt.</summary>
 	public const string DrinkSpot = "Koingstrong! Koing! Strong! Wer viel redet, braucht viel Energie.";
@@ -53,6 +56,9 @@ public static class Catalog
 		new( Sign.Haut, "zahnpasta", "Weissblitz. Lächeln! Alle sollen es sehen. ALLE.", "suppe", "Lieferengpässe erwartet. Die Behörde empfiehlt Konserven für drei Tage.", 8, 3 ),
 		new( Sign.Augen, "lotion", "Hautmilch. Wie neue Haut. Fühlen Sie sich wohl in Ihrer.", "kerzen", "Das Stromnetz bleibt instabil. Stellen Sie Kerzen bereit.", 8, 3 ),
 		new( Sign.Geruch, "sonnenbrille", "Sehen ist alles. Die neue Sonnenbrille. Auch bei Nacht.", "klebeband", "Dichten Sie Fenster und Türspalten ab. Klebeband genügt.", 9, 4 ),
-		new( Sign.Echo, "deo", "Deo Arktis. Riech nach Mensch.", "batterien", "Halten Sie Taschenlampen bereit. Morgen Nacht bleibt es länger dunkel.", 9, 4 ),
+		new( Sign.Echo, "deo", "Deo Arktis. Riech nach Mensch.", "batterien", "Halten Sie Taschenlampen bereit. Morgen Nacht bleibt es länger dunkel.", 8, 4 ),
+		new( Sign.Erinnerung, "koingstrong", "Koingstrong! Koing. Strong. Bitte kaufen Sie etwas.", "wasser", "Füllen Sie die Badewanne. Füllen Sie alles, was Sie haben.", 7, 3 ),
+		new( Sign.Trauer, "volta", "VOLTA Energy. Wach. Immer. Immer. Immer. Immer.", "kerzen", "Stellen Sie eine Kerze ins Fenster, wenn Sie noch da sind.", 6, 3 ),
+		new( Sign.Ahnungslos, "mett", "Metzgermeister Mett bedankt sich für zwanzig schöne Jahre.", "schokolade", "Die Behörde empfiehlt nichts mehr. Essen Sie, was Sie mögen.", 6, 3 ),
 	};
 }

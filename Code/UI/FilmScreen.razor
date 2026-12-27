@@ -1,0 +1,10 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@* Der kleine Fernseher im Schlafzimmer *@
+<root><div class="pic @(Shown < 0 ? "off" : "")" style="background-image: url( textures/film/@(Math.Max( 0, Shown )).png )"></div></root>
+@code
+{
+	int Shown => ShopGame.Current?.FilmFrame ?? -1;
+	protected override int BuildHash() => HashCode.Combine( Shown );
+}
