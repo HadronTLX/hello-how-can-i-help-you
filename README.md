@@ -22,12 +22,15 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 | 3 | ausführlich reden (4 Energie) |
 | Q | Koingstrong trinken (kostet Geld, gibt 4 Energie) |
 | Leertaste | weiter |
+| 1 bis 5 | nachts und morgens an der Glastür: Fragen stellen, entscheiden |
+| linke Maustaste | benutzen, im Albtraum schießen |
 
 ## Ändern
 
 - `Code/Logic/People.cs`: Kunden, Dialoge, Gespräche
 - `Code/Logic/ItemTalk.cs`: Kommentare zu den Waren
 - `Code/Logic/Double.cs`: der Doppelgänger, alles was er nachts sagt
+- `Code/Logic/Colleague.cs`: Larry, der Kollege, und der Albtraum
 - `Code/Logic/Mission.cs`: der geheime Auftrag im Intro
 - `Code/Logic/Catalog.cs`: Produkte, Werbung, Anzeichen, Tage
 - `Code/Logic/Run.cs`: Regeln, Preise, Energie

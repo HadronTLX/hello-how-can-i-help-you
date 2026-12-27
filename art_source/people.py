@@ -46,15 +46,16 @@ PEOPLE = {
  "monteur":   P(skin=(192,142,112), hair=(70,58,48), style="bald", cloth=(56,76,104), shirt=(90,90,90), w=1.06, jaw=1.14, nose=1.1, build=1.2, age=.4),
  # Der Kassierer (Spieler) und sein Doppelgänger, der ihm Nacht für Nacht ähnlicher wird
  "player":  P(skin=(202,160,136), hair=(74,52,38), cloth=(46,86,62), shirt=(196,188,166), age=.25, lid=.07, w=.96),
- "double1": P(skin=(128,126,120), hair=(40,36,34), style="bald", cloth=(34,34,38), shirt=(60,58,56), h=1.1, w=.86, jaw=.9, build=.9),
- "double2": P(skin=(150,138,126), hair=(56,44,36), cloth=(38,52,46), shirt=(110,104,94), h=1.08, w=.88, jaw=.9, build=.94, eye=1.25),
- "double3": P(skin=(172,146,128), hair=(66,48,38), cloth=(42,70,54), shirt=(150,144,128), h=1.06, w=.91, eye=1.25, lid=.2),
- "double4": P(skin=(192,154,132), hair=(72,50,38), cloth=(45,80,60), shirt=(182,174,154), h=1.05, w=.94, eye=1.3, lid=.22, mouth=1.15),
+ "double3": P(iris=(84,186,128), skin=(196,182,168), hair=(66,48,38), cloth=(42,70,54), shirt=(150,144,128), h=1.06, w=.91, eye=1.25, lid=.2),
+ "double4": P(iris=(80,140,110), skin=(198,164,142), hair=(72,50,38), cloth=(45,80,60), shirt=(182,174,154), h=1.05, w=.94, eye=1.3, lid=.22, mouth=1.15),
  "double5": P(skin=(204,162,138), hair=(74,52,38), cloth=(46,86,62), shirt=(196,188,166), h=1.03, w=.96, eye=1.22, lid=.24, mouth=1.3, build=1.08),
+ # Kollege
+ "larry":   P(skin=(208,160,126), hair=(104,68,42), style="short", cloth=(46,86,62), shirt=(40,46,52), w=.86, h=1.1, jaw=.9, nose=1.05, build=.9, mouth=1.05, eye=1.12, lid=.1, iris=(58,34,28), comic=True),
+ "pastor":  P(skin=(204,158,128), hair=(26,20,20), style="short", cloth=(24,22,24), shirt=(24,22,24), w=.92, h=1.02, jaw=.9, nose=.95, build=.92, mouth=1.25, eye=.95, lid=.13, iris=(104,34,26), priest=True),
  # Fernsehen
  "sprecherin":P(skin=(214,178,160), hair=(196,170,116), style="bob", cloth=(110,36,44), shirt=(214,208,198), w=.93, jaw=.86, nose=.88, build=.88, eye=1.1, lid=.14),
 }
-DOUBLE = dict(double1="true", double2="patchy+peel+eyes", double3="patchy+teeth+eyes", double4="teeth+eyes+peel", double5="teeth")
+DOUBLE = dict(double3="patchy+teeth+peel", double4="teeth+eyes+peel", double5="teeth")
 VARIANTS = ["base", "hat", "shades", "patchy", "teeth", "peel", "eyes", "true"]
 
 # ---------------------------------------------------------------- SDF
@@ -76,7 +77,7 @@ def noise3(p, f, s=0.):
     x, y, z = p[0]*f+s, p[1]*f+s*1.7, p[2]*f-s
     return (np.sin(x*1.7+np.sin(y*2.1+s))+np.sin(y*1.9+np.sin(z*2.3))+np.sin(z*1.5+np.sin(x*2.7+1))) / 3
 
-SKIN, EYE, HAIR, CLOTH, HAT, GLASS = range(6)
+SKIN, EYE, HAIR, CLOTH, HAT, GLASS, CAT = range(7)
 
 def scene(p, c, var, sd):
     """liefert Liste (Distanz, Material)"""
@@ -99,7 +100,8 @@ def scene(p, c, var, sd):
     if c["age"] > 0:      # Traenensaecke / Falten
         d = smin(d, ell(q, (.3*w, -.13, .69), (.15, .05, .06)), .05)
         d = d + .010*c["age"]*np.sin(y*34+4*ax)*np.clip(z, 0, 1)
-    d = np.minimum(d, ell(q, (.8*w, .0, -.05), (.09, .24, .16)))
+    ear = 1.45 if c.get('comic') else 1
+    d = np.minimum(d, ell(q, (.8*w+.05*(ear-1), .0, -.05), (.09*ear, .24*ear, .16)))
     # Lippen
     m = .24*c["mouth"]
     my = -.52
@@ -123,6 +125,7 @@ def scene(p, c, var, sd):
     out = [(d, SKIN)]
     out.append((sph(q, (ex, .06, ez-(.12 if true else 0)), er), EYE))
     # Haare
+    fringe = bool(c.get('priest'))
     st = c["style"]; hat = c["hat"]
     if "hat" in var: hat = "beanie"
     if "patchy" in var: hat = None
@@ -130,6 +133,8 @@ def scene(p, c, var, sd):
     def shell(g): return ell(p, (0, .19, -.07), (.8*w+g, 1.0*h+g*.8, .9+g))
     if st != "bald":
         line = .52 + .1*np.cos(x*4+sd) - np.clip(-z+.35, 0, 1.2)*1.25
+        if fringe: line = .47 + .05*np.sin(x*17+1)+.03*np.sin(x*41) - np.clip(-z+.35, 0, 1.2)*1.25
+        if c.get('comic'): hn = hn+.07*np.clip(np.sin(x*9+y*4)*np.sin(z*7+x*3), 0, 1)*np.clip(y*2-1, 0, 1)
         hd = smax(shell(.07 if st != "curly" else .2)+hn*(4 if st == "curly" else 1), line - y, .06)
         if st in ("long", "bob"):
             lo = -1.75 if st == "long" else -.62
@@ -164,6 +169,12 @@ def scene(p, c, var, sd):
     out.append((ell(q, (.47*bu, -5.24, .1), (.27, .16, .46)), HAT))
     out.append((ell(q, (1.42*bu, -4.33, .06), (.17, .3, .2)), SKIN))
     p = P0; q = (ax, y, z)
+    if c.get("priest") and "nocat" not in var:      # Gisela, Katze ohne Fell, auf dem Arm
+        arm = smin(cap(p, (1.18, -2.75, .35), (.35, -3.05, 1.0), .21), cap(p, (.35, -3.05, 1.0), (-.5, -2.98, 1.02), .17), .1); out.append((arm, CLOTH))
+        out.append((ell(p, (-.62, -2.9, 1.12), (.2, .13, .13)), SKIN))
+        k = smin(ell(p, (.02, -2.68, 1.05), (.5, .27, .27)), cap(p, (-.2, -2.6, 1.08), (-.3, -2.28, 1.14), .13), .12); k = smin(k, ell(p, (-.32, -2.12, 1.2), (.21, .18, .19)), .06)
+        hx = np.abs(p[0]+.32); k = smin(k, np.maximum(ell((hx, p[1], p[2]), (.17, -1.88, 1.14), (.11, .2, .05)), -(p[1]+2.06)), .03); k = smin(k, cap(p, (-.2, -2.72, 1.28), (-.26, -2.98, 1.36), .055), .05)
+        out.append((k+.008*np.sin(p[1]*50+p[0]*12), CAT))
     # Hut
     if hat == "wide":
         r = np.sqrt(x*x+(z*1.05)**2); by = .66 + .06*np.cos(x*1.6)-.1*z
@@ -285,9 +296,29 @@ def render(args):
     put((mat == HAT) & (y < -4), (34, 28, 26))                                        # Schuhe
     vn = cl & (ax < .42*np.clip((y+2.59)/1.2, 0, 1)) & (z > 0)
     put(vn, c["shirt"])
+    if c.get("comic"):      # offener Kittel, darunter Kapitän Krümel (erfundener Comicheld)
+        vn = cl & (ax < .6) & (z > 0) & (y > -3.3); put(vn, c["shirt"]); px, py = x-.0, (y+2.3)*(-1 if "frown" in var or "eyes" in var else 1); rr = np.sqrt(px**2+py**2); org = (226, 104, 48)
+        put(vn & (np.abs(rr-.43) < .028), org); put(vn & (np.abs(py-.1) < .1) & (rr < .42), org)                                    # Gesicht, Augenmaske
+        put(vn & (((np.abs(px)-.17)/.09)**2+((py-.1)/.055)**2 < 1), (238, 226, 196)); put(vn & (np.abs(py+.33-1.1*px*px) < .026) & (np.abs(px) < .25), org)   # Lachen
+        put(vn & (np.abs(px+.05*np.sign(py-.6)) < .05) & (np.abs(py-.56) < .1), (240, 196, 70))                                       # Blitz auf der Stirn
     edge = cl & ~vn & (ax < .42*np.clip((y+2.59)/1.2, 0, 1)+.06) & (z > 0)
     col[edge] *= .55
     col[cl] *= (1+.1*np.sin(x[cl]*70)*np.sin(y[cl]*70)+.1*gr[cl])[:, None]
+    if c.get("priest"):
+        col[cl & (np.abs(y+1.36) < .13) & (z > .1)] = np.array([.12, .11, .12], F); col[cl & (np.abs(y+1.36) < .12) & (z > .1) & (ax < .17)] = np.array([.86, .84, .78], F)
+        for by in (-1.75, -2.1, -2.45): col[cl & ((x-.02)**2+(y-by)**2 < .0016) & (z > .1)] = .75
+        w_ = np.clip((z-.3)/.25, 0, 1)*np.clip((.62-ax)/.12, 0, 1)*np.clip((y+.95)/.15, 0, 1); pale = sk & (w_ > 0) & (y < .75)      # blasses Gesicht wie eine Maske
+        col[pale] = col[pale]*(1-.55*w_[pale, None])+np.array([.80, .77, .68], F)*(col[pale].mean(-1, keepdims=True)/.6)*.55*w_[pale, None]
+        seam = sk & (z > .2) & (np.abs(y+.5-.42*(ax-.26)) < .012) & (ax > .26) & (ax < .52); col[seam] *= .35; stitch = sk & (z > .2) & (np.abs(y+.5-.42*(ax-.26)) < .045) & (ax > .28) & (ax < .5) & (np.abs(np.sin(ax*52)) > .93); col[stitch] *= .4
+        ct = mat == CAT; put(ct, (206, 160, 142)); col[ct] *= (1+.12*gr[ct])[:, None]; hx, hy = x+.32, y+2.12
+        put(ct & (np.abs(hx) > .11) & (np.abs(hx) < .22) & (hy > .1) & (hy < .33), (176, 104, 96)); wrong = "eyes" in var or "teeth" in var or "true" in var
+        ce = ct & (((np.abs(hx)-.09)/.052)**2+((hy-.01)/.04)**2 < 1) & (z > 1.2); put(ce, (8, 6, 8) if wrong else (186, 196, 120)); put(ce & (np.abs(np.abs(hx)-.09) < .012), (10, 8, 8)); put(ct & (np.abs(hx) < .025) & (np.abs(hy+.07) < .02), (150, 70, 70))
+    if c.get("comic"):
+        rg = np.exp(-(((ax-.3*c["w"])/.25)**2+((y-.03)/.2)**2)); col[sk] *= 1-rg[sk, None]*np.array([.42, .5, .5], F)
+        crk = sk & (z > .3) & (np.abs(noise3(p, 3.3, 5)) < .03) & (y > -.5); col[crk] *= .72
+        if "eyes" in var and ey.any():      # Spiralen statt Pupillen
+            xs = x+.045*np.sin(y*1.6+sd); sx = np.abs(xs)-.3*c["w"]; sy = y-.055; rs = np.sqrt(sx**2+sy**2); an = np.arctan2(sy, sx*np.sign(xs))
+            put(ey, (70, 24, 20)); put(ey & (np.sin(an+rs*95) > .1), (14, 8, 10)); put(ey & (rs < .02), (230, 90, 60))
     ha = mat == HAIR
     col[ha] *= (1+.35*np.sin(x[ha]*38+3*np.sin(y[ha]*5)))[:, None]
     hb = (mat == HAT) & (c["hat"] == "wide") & ("hat" not in var) & (y > .68) & (y < .86) & (np.abs(x) < .95)
@@ -327,7 +358,14 @@ def render(args):
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if a in PEOPLE] or list(PEOPLE)
     jobs = [(n, v) for n in names for v in VARIANTS if not (n == "sprecherin" and v not in ("base", "eyes", "teeth", "true"))
-            and not (n.startswith("double") and v != "base") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true"))]
+            and not (n.startswith("double") and v != "base") and n not in ("larry", "pastor") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true"))]
+    if "larry" in names: jobs += [("larry", v) for v in ("base", "frown", "eyes", "teeth", "true")]+[("pastor", v) for v in ("base", "eyes", "teeth", "true")]
     with Pool(max(1, (os.cpu_count() or 4)-2)) as pool:
         for i, r in enumerate(pool.imap_unordered(render, jobs)): pass
+    if "larry" in names:      # im Traum trägt er einen Heiligenschein
+        from PIL import ImageDraw
+        for i, v in enumerate(("base", "eyes", "teeth", "true")):
+            src = os.path.join(OUT, f"pastor_{v}.png"); im = Image.open(src).copy(); bg = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(bg)
+            if i: d.ellipse((28, 8, 272, 252), outline=(214, 150, 60, 255), width=2+i)
+            bg.alpha_composite(im); bg.save(os.path.join(OUT, f"larry_dream{i}.png")); os.remove(src)
     print(len(jobs), "Bilder ->", os.path.abspath(OUT))

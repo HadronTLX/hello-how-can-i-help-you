@@ -29,6 +29,7 @@ public sealed class ShopPlayer : Component
 		new( "tv", new( 120, -45, 71 ), 330, .965f ),
 		new( "counter", new( 55, -20, 46 ), 100, .80f ),
 		new( "window", new( -72, 0, 64 ), 170, .72f ),
+		new( "coworker", new( 0, 0, -9999 ), 110, .86f ),
 		new( "bed", new( -44, -330, 24 ), 95, .82f ),
 		new( "mirror", new( 46, -370, 60 ), 150, .88f ),
 		new( "bedwindow", new( -72, -292, 64 ), 120, .80f ),
@@ -36,6 +37,9 @@ public sealed class ShopPlayer : Component
 
 	/// <summary>Kundschaft im Laden: schiebt einen sanft zur Seite, statt durch einen hindurchzulaufen.</summary>
 	public Vector3? Avoid { get; set; }
+
+	/// <summary>Bewegliches Ziel verschieben (Larry).</summary>
+	public void MoveTarget( string id, Vector3 pos ) { var i = Targets.FindIndex( x => x.Id == id ); if ( i >= 0 ) Targets[i] = Targets[i] with { Position = pos }; }
 
 	List<Blocker> blockers = new(); float bob, stepAt; Vector3 velocity;
 	protected override void OnStart() => blockers = Scene.GetAllComponents<Blocker>().ToList();

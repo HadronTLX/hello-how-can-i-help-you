@@ -64,7 +64,7 @@ public static class DoubleTalk
 	// ---- Spott und Schutz, Index = Schutzstufe
 	public static readonly string[] IntroMock =
 	{
-		"Und du hast nichts bezahlt. Kein Schloss, keinen Mann, nichts. Süß. Ich könnte jetzt einfach die Klinke drücken. Siehst du? Ich drücke sie nicht.",
+		"Und du hast noch nicht mal ein Schloss. Keinen Riegel, keinen Mann, nichts. Süß. Ich könnte jetzt einfach die Klinke drücken. Siehst du? Ich drücke sie nicht.",
 		"Ein Riegel. Vierzehn Euro. So viel bist du dir also wert. Ich fasse ihn nicht an. Ich wollte ihn nur auslachen.",
 		"Dein Wachmann steht da hinten und sieht mich nicht. Ich trage gerade sein Lieblingslied. Keine Sorge. Heute nicht.",
 		"Vier Leute mit Lampen. Für mich? Ich fühle mich geehrt. Heute klopfe ich nur.",

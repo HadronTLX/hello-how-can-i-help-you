@@ -83,15 +83,29 @@
 					{
 						@for ( var i = 0; i < G.Visitor.Topics.Count; i++ ) { <label class="opt">@($"[{i + 1}] {G.Visitor.Topics[i].Question}")</label> }
 						<label class="opt">[4] Schweigen</label>
-						<label class="fine">@($"Noch {G.Visitor.TopicsLeft} Fragen. Er lügt nie, aber jede Antwort macht ihn Ihnen ähnlicher.")</label>
+						<label class="fine">@($"Fragen übrig: {G.Visitor.TopicsLeft}. Er lügt nie, aber jede Antwort macht ihn Ihnen ähnlicher.")</label>
 					}
 					else if ( G.Visitor.State == NightVisitor.Step.Talking ) { <label class="fine">Leertaste: weiter</label> }
 				</div>
 			}
-			else if ( G.Sight.Length > 0 ) { <div class="sub-tv"><label class="note">@G.Sight</label></div> }
+			else if ( G.Phase == Phase.Day && G.Coworker.State == CoworkerActor.Step.Choosing )
+			{
+				<div class="sub-tv">
+					<label class="who">@(Colleague.Name + ":")</label>@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }
+					@for ( var i = 0; i < Colleague.Tests.Length; i++ ) { <label class="opt @(R.TestsLeft <= 0 || R.Tested( i ) ? "used" : "")">@($"[{i + 1}] {Colleague.Tests[i].Question}")</label> }
+					<label class="opt">[4] Hereinlassen</label><label class="opt">[5] Draußen lassen</label>
+					<label class="fine">@($"Fragen übrig: {R.TestsLeft}. Was hat er am ersten Tag über sich erzählt?")</label>
+				</div>
+			}
+			else if ( G.Phase == Phase.Dream )
+			{
+				@if ( G.Speech.Length > 0 || G.Narration.Length > 0 ) { <div class="sub-tv him">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }</div> }
+				@if ( G.Coworker.CanShoot ) { <div class="prompt"><label class="key">Maustaste</label><label>schießen</label></div> }
+			}
+			else if ( G.Sight.Length > 0 && !G.Coworker.Talking ) { <div class="sub-tv"><label class="note">@G.Sight</label></div> }
 			else if ( G.Phase == Phase.Day && (G.Speech.Length > 0 || G.Narration.Length > 0) )
 			{
-				<div class="sub-tv">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }<label class="speech">@G.TypedSpeech</label><label class="note">@G.Narration</label></div>
+				<div class="sub-tv">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }@if ( G.Coworker.Talking ) { <label class="fine">Leertaste: weiter</label> }</div>
 			}
 		}
 		else if ( G.Phase == Phase.Day )
@@ -115,7 +129,7 @@
 			<div class="talk">
 				<div class="text">
 					@if ( G.Speaker.Length > 0 ) { <div class="line"><label class="who">@(G.Speaker + ":")</label>@if ( G.CanAct ) { <label class="mood">@($"wirkt {V.MoodText}")</label> }</div> }
-					<label class="speech">@G.TypedSpeech</label>
+					@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }
 					@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }
 				</div>
 				@if ( G.CanAct )
@@ -173,10 +187,13 @@
 			</div>
 		}
 
+		@if ( G.Tip.Length > 0 ) { <div class="tip"><label class="who">Larry:</label><label>@G.Tip</label></div> }
+
 		@if ( G.BookOpen )
 		{
 			<div class="book">
 				<div class="col">
+					@if ( R.Day > 0 ) { <div class="entry @(R.ColleagueHere ? "" : "gone")"><label class="n">@(R.ColleagueHere ? "Larry · Kollege" : "Larry (tot)")</label>@foreach ( var f in Colleague.Facts ) { <label class="fact">@f</label> }</div> }
 					<label class="h">Stammkunden</label>
 					@foreach ( var p in People.Regulars.Where( x => R.History.Any( h => h.Visit.Person == x ) ) )
 					{

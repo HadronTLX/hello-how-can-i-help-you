@@ -23,6 +23,7 @@ public sealed class NightVisitor : Component
 
 	public void Begin()
 	{
+		Sprite.Size = R.DoubleStage <= 2 ? new Vector2( 79, 79 ) : new Vector2( 40.5f, 81 );   // die ersten Formen brauchen Platz für die Arme
 		Sprite.Image = $"textures/people/double{R.DoubleStage}_base.png"; Topics = R.Script.Topics.ToList(); TopicsLeft = Run.MaxTopics;
 		lines.Clear(); closing = false; retreat = 0; pos = Place; Go( Step.Knocking ); knock = 100; Alarm.Enabled = false; Door.SetOpen( false );
 	}
