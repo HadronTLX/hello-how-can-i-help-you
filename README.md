@@ -1,0 +1,29 @@
+# Hello, how can I help you
+
+Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder ist ein Mensch.
+
+## Spielen
+
+1. [s&box](https://sbox.game) und **Half-Life 2** über Steam installieren (Fernseher und Regalwaren kommen aus Half-Life 2 und liegen nicht in diesem Repository).
+2. Repository klonen oder als ZIP laden.
+3. `hello_how_can_i_help_you.sbproj` im s&box-Editor öffnen. Der erste Start dauert ein paar Minuten.
+4. `scenes/shop.scene` öffnen und Play drücken.
+
+## Steuerung
+
+| Taste | Aktion |
+|---|---|
+| Ware anklicken | nachfragen (1 Energie) |
+| 1 | abkassieren |
+| 2 | melden |
+| 3 | ausführlich reden (4 Energie) |
+| E | Koingstrong trinken (kostet Geld, gibt 4 Energie) |
+| Leertaste | weiter |
+
+## Ändern
+
+- `Code/Logic/People.cs`: Kunden, Dialoge, Gespräche
+- `Code/Logic/Catalog.cs`: Produkte, Werbung, Anzeichen, Tage
+- `Code/Logic/Run.cs`: Regeln, Preise, Energie
+- `Assets/textures`: PNGs von Kunden, Produkten und TV (gleicher Dateiname = sofort ausgetauscht)
+- `art_source`: Python-Skripte, die PNGs und Sounds erzeugen

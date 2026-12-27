@@ -1,0 +1,16 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@* Bildschirm des Fernsehers in der 3D-Welt *@
+<root>
+	<div class="pic" style="background-image: url( textures/tv/@(Tv.Image).png )"></div>
+	@if ( Tv.Head.Length > 0 )
+	{
+		<div class="bar"><label class="head">@Tv.Head</label></div>
+	}
+</root>
+@code
+{
+	TvLine Tv => ShopGame.Current?.Tv ?? new( "static0", "", "" );
+	protected override int BuildHash() => HashCode.Combine( Tv );
+}

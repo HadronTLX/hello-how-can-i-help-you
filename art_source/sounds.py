@@ -1,0 +1,26 @@
+"""Alle Sounds werden synthetisiert.  python art_source/sounds.py"""
+import os, wave, numpy as np
+R = 44100; O = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "sounds"); os.makedirs(O, exist_ok=True)
+r = np.random.default_rng(4); T = lambda s: np.arange(int(R*s))/R
+def lp(x, a):   # Tiefpass per FFT, zyklisch -> Loops ohne Knacken
+    f = np.fft.rfft(x); k = np.fft.rfftfreq(len(x), 1/R); return np.fft.irfft(f/(1+(k/a)**2), len(x))
+def save(n, x, g=.8):
+    x = x/np.abs(x).max()*g
+    with wave.open(f"{O}/{n}.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x*32767).astype("<i2").tobytes())
+t = T(.12); save("beep", np.sin(2*np.pi*1950*t)*np.minimum(1, (.12-t)*60), .35)
+t = T(1.6); save("doorbell", sum(np.sin(2*np.pi*f*np.maximum(t-o, 0))*np.exp(-np.maximum(t-o, 0)*3.4)*(t > o) for f, o in ((988, 0), (1976, 0), (783, .32), (1571, .32))), .4)
+t = T(.9); save("register", r.normal(size=t.size)*np.exp(-t*60)*.6 + sum(np.sin(2*np.pi*f*t)*np.exp(-t*6) for f in (2093, 2637, 3520))*.4 + lp(r.normal(size=t.size), 900)*((t > .3) & (t < .5))*2, .5)
+t = T(2.6); s = np.sign(np.sin(2*np.pi*np.cumsum(np.where((t*2.4) % 1 < .5, 520, 390))/R)); save("alarm", lp(s, 1800)*np.minimum(1, (2.6-t)*2), .4)
+t = T(8.); hum = sum(np.sin(2*np.pi*f*t)*a for f, a in ((50, 1), (100, .7), (150, .3), (300, .12), (41, .6))); save("hum", hum*(1+.15*np.sin(2*np.pi*t/4))+lp(r.normal(size=t.size), 160)*6, .35)
+t = T(12.); save("night", sum(np.sin(2*np.pi*f*t+2*np.sin(2*np.pi*t/12*k))*.5 for f, k in ((36, 1), (54, 2), (57, 1), (81.5, 1)))+lp(r.normal(size=t.size), 90)*14*(1+.6*np.sin(2*np.pi*t/6)), .5)
+t = T(.5); save("static", lp(r.normal(size=t.size), 7000)*np.exp(-t*4), .3)
+t = T(.05); save("blip", np.sin(2*np.pi*170*t)*np.sin(np.pi*t/.05), .3)
+t = T(.05); save("blip_wrong", lp(np.sign(np.sin(2*np.pi*(96+400*t)*t)), 1500)*np.sin(np.pi*t/.05), .3)
+t = T(2.2); x = np.zeros_like(t)
+for o in (.1, .55, 1.0): u = np.maximum(t-o, 0); x += (t > o)*(np.sin(2*np.pi*70*u)*np.exp(-u*18)+lp(r.normal(size=t.size), 500)*np.exp(-u*30)*2)
+save("knock", x, .8)
+t = T(2.4); e = np.minimum(1, t*30)*np.exp(-t*1.3); save("stinger", e*(sum(np.sign(np.sin(2*np.pi*f*t*(1+.02*np.sin(31*t)))) for f in (311, 330, 349, 466, 494))*.2+lp(r.normal(size=t.size), 3000)*.8+np.sin(2*np.pi*44*t)*1.5), .85)
+t = T(.25); save("paper", lp(r.normal(size=t.size), 5000)*np.sin(np.pi*t/.25)**2*(1+np.sin(90*t)), .25)
+t = T(1.1); creak = np.sign(np.sin(2*np.pi*np.cumsum(150+110*np.sin(5*t))/R))*np.sin(np.pi*np.clip(t/.9, 0, 1))**2*.05
+save("door", lp(r.normal(size=t.size), 2600)*np.exp(-t*55)*3+lp(creak, 1500)*1.2+lp(r.normal(size=t.size), 420)*np.sin(np.pi*np.clip(t, 0, 1))**2*1.6, .5)
+t = T(1.2); save("can", lp(r.normal(size=t.size), 6000)*(np.exp(-t*70)*3+(t > .06)*np.exp(-np.maximum(t-.06, 0)*5)*.7)+np.sin(2*np.pi*(260+90*np.sin(38*t))*t)*(t > .6)*np.sin(np.pi*np.clip((t-.6)/.5, 0, 1))*.15, .5)

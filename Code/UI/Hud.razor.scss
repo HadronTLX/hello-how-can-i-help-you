@@ -1,0 +1,53 @@
+$ink: #efe6cc; $dim: #a59c84; $paper: #17150f; $line: #5b5240; $red: #b23a2c; $green: #5d8a5a;
+Hud {
+	position: absolute; left: 0; top: 0; width: 100%; height: 100%; font-family: Consolas; color: $ink; font-size: 22px; pointer-events: none;
+	label { white-space: normal; }
+	.h { font-size: 26px; font-weight: 800; color: $ink; margin-bottom: 6px; }
+	.fine { font-size: 18px; color: $dim; }
+	.row { flex-direction: row; justify-content: space-between; gap: 20px; width: 100%; }
+	.btn {
+		pointer-events: all; cursor: pointer; background-color: #2a261c; border: 2px solid $line; padding: 12px 24px; font-size: 24px; font-weight: 700; justify-content: center; flex-shrink: 0;
+		&:hover { background-color: #4a4230; border-color: $ink; }
+		&.good:hover { background-color: $green; } &.bad { border-color: $red; } &.bad:hover { background-color: $red; }
+		&.big { font-size: 30px; padding: 16px 44px; margin-top: 20px; } &.small { font-size: 18px; padding: 6px 16px; }
+		&.off { opacity: 0.35; }
+	}
+	.cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: all; }
+	.title { background-color: rgba( 5, 6, 5, 0.72 ); } .black { background-color: black; } .end { background-color: rgba( 8, 2, 2, 0.93 ); }
+	.logo { font-size: 84px; font-weight: 900; letter-spacing: 6px; text-align: center; }
+	.sub { font-size: 28px; color: $dim; max-width: 1100px; text-align: center; }
+	.sleep { font-size: 36px; color: $dim; max-width: 1100px; text-align: center; }
+	.stats { flex-direction: column; align-items: center; gap: 6px; margin-top: 20px; font-size: 24px; }
+
+	.top { position: absolute; left: 32px; top: 24px; flex-direction: row; align-items: center; gap: 26px; background-color: rgba( 12, 11, 8, 0.8 ); padding: 10px 20px; border: 2px solid $line; }
+	.money { color: #d9c46a; font-weight: 800; } .wound { color: #e2604e; font-weight: 800; }
+
+	.energy { flex-direction: row; align-items: center; gap: 10px; .cells { flex-direction: row; gap: 3px; } .cell { width: 11px; height: 22px; background-color: #2b281f; border: 1px solid $line; &.full { background-color: #96f03c; border-color: #96f03c; } } }
+
+	.hotspot {
+		position: absolute; width: 8%; height: 17%; transform: translate( -50% -50% ); pointer-events: all; cursor: pointer; justify-content: center; align-items: flex-start; border: 2px solid transparent;
+		.tag { opacity: 0; background-color: $paper; border: 1px solid $line; padding: 2px 10px; font-size: 18px; margin-top: -30px; white-space: nowrap; }
+		&:hover { border-color: rgba( 239, 230, 204, 0.6 ); .tag { opacity: 1; } }
+		&.asked, &.spent { cursor: default; } &.asked { border-color: rgba( 239, 230, 204, 0.15 ); }
+	}
+	.bon {
+		position: absolute; left: 32px; top: 110px; width: 320px; flex-direction: column; background-color: #d8d0b6; color: #211d14; padding: 16px 18px; font-size: 18px; gap: 4px;
+		.h { color: #211d14; } .sum { border-top: 2px solid #211d14; font-weight: 800; margin-top: 6px; padding-top: 6px; } .tip { color: #7c1f16; font-weight: 800; }
+	}
+	.talk {
+		position: absolute; left: 14%; right: 14%; bottom: 30px; min-height: 170px; background-color: rgba( 14, 12, 9, 0.93 ); border: 3px solid $line; padding: 20px 28px; flex-direction: row; gap: 30px;
+		.text { flex-direction: column; flex-grow: 1; flex-shrink: 1; gap: 6px; }
+		.line { flex-direction: row; align-items: center; gap: 16px; } .mood { color: $dim; font-size: 18px; } .who { color: #d9c46a; font-weight: 800; font-size: 24px; } .speech { font-size: 27px; } .note { color: $dim; font-size: 20px; font-style: italic; }
+		.acts { flex-direction: column; gap: 7px; flex-shrink: 0; width: 280px; .btn { padding: 8px 20px; } align-items: stretch; justify-content: center; }
+	}
+	.night {
+		position: absolute; left: 32px; top: 110px; width: 440px; flex-direction: column; gap: 8px; background-color: rgba( 14, 12, 9, 0.9 ); border: 2px solid $line; padding: 20px 24px;
+		.sec { flex-direction: column; border: 2px solid $line; padding: 8px 14px; pointer-events: all; cursor: pointer; &:hover { border-color: $ink; } &.on { background-color: #3d4a34; border-color: $ink; } &.off { opacity: 0.35; } .n { font-weight: 800; } }
+	}
+	.book {
+		position: absolute; left: 27%; top: 9%; width: 60%; height: 66%; background-color: #cfc6a8; color: #211d14; padding: 28px 34px; flex-direction: row; gap: 40px; pointer-events: all; border: 4px solid #4a3a26;
+		.col { flex-direction: column; flex-grow: 1; flex-basis: 0; overflow-y: scroll; gap: 8px; } .h { color: #7c1f16; flex-shrink: 0; } label { flex-shrink: 0; } .fine { color: #5a5240; }
+		.entry { flex-direction: column; border-bottom: 1px solid #a89d7c; padding-bottom: 8px; flex-shrink: 0; } .n { font-weight: 800; } .buy { font-size: 18px; } .fact { font-size: 18px; color: #7c1f16; } .gone { opacity: 0.45; }
+	}
+	.banner { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 130px; font-weight: 900; letter-spacing: 16px; text-shadow: 0px 0px 30px black; }
+}

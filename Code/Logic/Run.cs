@@ -1,0 +1,275 @@
+public enum Behaviour { Habit, Ad, News, Odd, Skinwalker }
+/// <summary>Wie gesprächig jemand heute ist.</summary>
+public enum Mood { Hurry, Normal, Chatty }
+public enum Outcome { Open, Served, Reported }
+public enum Ending { None, Overrun, Killed, Survived }
+
+public sealed class CartItem { public Product Product; public string Answer; public bool Asked; }
+
+public sealed class Visit
+{
+	public Person Person; public Behaviour Behaviour; public bool Walker => Behaviour == Behaviour.Skinwalker;
+	public List<CartItem> Cart = new(); public string Look = "base", Line, Note; public Sign? Sign;
+	public int Tip; public Outcome Outcome;
+	public Mood Mood; public bool Talked;
+	/// <summary>So viele kurze Nachfragen lässt die Person zu.</summary>
+	public int Patience => Mood switch { Mood.Hurry => 1, Mood.Normal => 2, _ => 3 };
+	public string MoodText => Mood switch { Mood.Hurry => "in Eile", Mood.Normal => "ansprechbar", _ => "gesprächig" };
+	public int Total => Cart.Sum( x => x.Product.Price );
+}
+
+public sealed record TvLine( string Image, string Head, string Text );
+public sealed record Security( string Name, string About, int BasePrice, int Strength );
+
+/// <summary>Kompletter Spielstand und alle Regeln. Kennt keine Grafik.</summary>
+public sealed class Run
+{
+	public const int LastDay = 7, Rent = 900;
+	/// <summary>Energie: Nachfragen und Gespräche kosten, Schlaf und Koingstrong füllen auf. Reicht nie für alle.</summary>
+	public const int MaxEnergy = 10, AskCost = 1, TalkCost = 4, DrinkEnergy = 4, DrinksPerDay = 2;
+	public static readonly Security[] Protection =
+	{
+		new( "Kein Schutz", "Licht aus und hoffen.", 0, 0 ),
+		new( "Türriegel", "Ein Techniker prüft Schloss und Rollladen.", 1400, 26 ),
+		new( "Wachmann", "Ein Mann mit Lampe vor der Tür.", 2900, 46 ),
+		new( "Agentur-Team", "Vier Leute. Keine Fragen.", 5200, 74 ),
+	};
+
+	readonly Random rng;
+	public Run( int seed ) => rng = new Random( seed );
+
+	public int Day { get; private set; }                  // 0 = Vorabend
+	public int Money { get; private set; } = 2000;
+	public int Energy { get; private set; } = 6;
+	public int DrinksToday { get; private set; }
+	public int DrinkPrice => 290 + DrinksToday * 150;
+	/// <summary>Was man in Gesprächen erfahren hat.</summary>
+	public List<(int Day, string PersonId, string Text)> Facts { get; } = new();
+	public List<(int Day, string From, string Text)> Rumors { get; } = new();
+	readonly Dictionary<string, int> talkStage = new();
+	/// <summary>Nahrung der Skinwalker = Auslastung der Schutzagentur, 0..100</summary>
+	public float Threat { get; private set; } = 8;
+	public int Innocents { get; private set; }
+	public int Caught { get; private set; }
+	public int Fed { get; private set; }
+	public bool Wounded { get; private set; }
+	public Ending Ending { get; private set; }
+	public List<Visit> Today { get; private set; } = new();
+	public List<(int Day, Visit Visit)> History { get; } = new();
+	public HashSet<string> Gone { get; } = new();
+	readonly HashSet<string> replaced = new();
+	readonly List<string> hints = new();
+	readonly Dictionary<string, int> strangerSeen = new();
+	/// <summary>Plan des Tages, der als nächstes kommt oder gerade läuft.</summary>
+	public DayPlan Plan => Catalog.Days[Math.Clamp( shownDay - 1, 0, LastDay - 1 )];
+	int shownDay = 1;
+	public IEnumerable<SignInfo> KnownSigns => Catalog.Days.Take( Math.Min( shownDay, LastDay ) ).Select( x => Catalog.Info( x.NewSign ) );
+
+	T Pick<T>( IReadOnlyList<T> l ) => l[rng.Next( l.Count )];
+	bool Chance( double p ) => rng.NextDouble() < p;
+
+	// ------------------------------------------------------------ Tag
+	public void StartDay()
+	{
+		Day++; shownDay = Day; DrinksToday = 0;
+		var want = Plan.Customers;
+		var walkers = Plan.Walkers + (Threat >= 60 ? 1 : 0);
+		var regs = People.Regulars.Where( x => !Gone.Contains( x.Id ) ).OrderBy( _ => rng.Next() ).ToList();
+		var cast = regs.Where( x => replaced.Contains( x.Id ) ).Concat( regs.Where( x => !replaced.Contains( x.Id ) ) ).Take( Day == 1 ? 5 : want - 3 ).ToList();
+		var strangers = People.All.Where( x => x.Kind != PersonKind.Regular && !Gone.Contains( x.Id ) )
+			.Where( x => strangerSeen.GetValueOrDefault( x.Id ) < (x.Kind == PersonKind.Once ? 1 : 3) ).OrderBy( _ => rng.Next() ).ToList();
+		cast.AddRange( strangers.Take( want - cast.Count ) );
+		var evil = cast.Where( x => replaced.Contains( x.Id ) ).ToList();
+		evil.AddRange( cast.Where( x => x.Kind != PersonKind.Regular ).Take( Math.Max( 0, walkers - evil.Count ) ) );
+		foreach ( var s in cast.Where( x => x.Kind != PersonKind.Regular ) ) strangerSeen[s.Id] = strangerSeen.GetValueOrDefault( s.Id ) + 1;
+		Today = cast.OrderBy( _ => rng.Next() ).Select( x => evil.Contains( x ) ? MakeWalker( x ) : MakeHuman( x ) ).ToList();
+		foreach ( var v in Today ) { var r = rng.NextDouble() + (v.Person.Chatty - .5) * .8; v.Mood = r < .3 ? Mood.Hurry : r < .68 ? Mood.Normal : Mood.Chatty; }
+	}
+
+	CartItem Item( string id, string answer ) => new() { Product = Catalog.Get( id ), Answer = answer };
+
+	Visit MakeHuman( Person p )
+	{
+		var v = new Visit { Person = p, Line = Pick( p.Lines ), Note = Chance( .35 ) ? Pick( People.HumanNotes ) : null };
+		for ( int i = 0, o = rng.Next( 2 ); i < p.Habit.Length; i++ ) v.Cart.Add( Item( p.Habit[i], p.Answers[(i + o) % p.Answers.Length] ) );
+		var roll = rng.NextDouble();
+		// erster Tag: Gewohnheiten kennenlernen
+		if ( Day == 1 ) roll *= p.Kind == PersonKind.Regular ? .5 : 1;
+		if ( roll < .42 ) { v.Behaviour = Behaviour.Habit; if ( v.Cart.Count > 2 && Chance( .25 ) ) v.Cart.RemoveAt( rng.Next( v.Cart.Count ) ); }
+		else if ( roll < .67 ) { v.Behaviour = Behaviour.Ad; AddOnce( v, Plan.AdProduct, Pick( People.AdAnswers ) ); }
+		else if ( roll < .86 ) { v.Behaviour = Behaviour.News; AddOnce( v, Plan.PanicProduct, Pick( People.PanicAnswers ) ); }
+		else { v.Behaviour = Behaviour.Odd; v.Line = p.OddLine; v.Cart = p.OddBasket.Select( x => Item( x, p.OddAnswer ) ).ToList(); }
+		// harmloser Verdachtsmoment
+		if ( v.Behaviour != Behaviour.Odd && Day > 1 && Chance( .16 ) ) { AddOnce( v, p.Alibi.Product, p.Alibi.Answer ); v.Look = p.Alibi.Look; }
+		return v;
+	}
+
+	void AddOnce( Visit v, string id, string answer )
+	{
+		if ( v.Cart.Any( x => x.Product.Id == id ) ) return;
+		if ( v.Cart.Count >= 4 ) v.Cart.RemoveAt( v.Cart.Count - 1 );
+		v.Cart.Add( Item( id, answer ) );
+	}
+
+	Visit MakeWalker( Person p )
+	{
+		var v = new Visit { Person = p, Behaviour = Behaviour.Skinwalker };
+		var known = KnownSigns.ToList();
+		var sign = Chance( .5 ) ? known[^1] : Pick( known );
+		v.Sign = sign.Sign;
+		var clumsy = Math.Max( .3, .85 - Day * .09 );     // sie lernen dazu
+		var regular = p.Kind == PersonKind.Regular;
+		var habitBreak = regular && Chance( .6 );
+		string Answer( string id )
+		{
+			if ( Chance( clumsy ) ) return Pick( People.WalkerAnswers );
+			// überprüfbare Lüge: beruft sich auf Werbung/News, die es so nie gab
+			if ( id != Plan.AdProduct && id != Plan.PanicProduct ) return Pick( Chance( .5 ) ? People.AdAnswers : People.PanicAnswers );
+			return Pick( People.WalkerAnswers );
+		}
+		if ( habitBreak )
+		{
+			var other = Catalog.All.Where( x => !p.Habit.Contains( x.Id ) && x.Price < 600 ).OrderBy( _ => rng.Next() ).Take( rng.Next( 1, 3 ) );
+			foreach ( var o in other ) v.Cart.Add( Item( o.Id, regular ? "Das nehme ich doch immer." : Answer( o.Id ) ) );
+			v.Line = Pick( People.WalkerHabitLines );
+		}
+		else
+		{
+			foreach ( var h in p.Habit.Take( rng.Next( 1, p.Habit.Length + 1 ) ) ) v.Cart.Add( Item( h, Chance( clumsy * .5 ) ? Pick( People.WalkerAnswers ) : Pick( p.Answers ) ) );
+			v.Line = Chance( clumsy ) ? Pick( People.WalkerLines ) : Pick( p.Lines );
+		}
+		var looks = sign.Looks.Where( x => !(p.Bald && x == "patchy") ).ToList();
+		var hasLook = looks.Count > 0 && Chance( .6 );
+		if ( hasLook ) v.Look = Pick( looks );
+		if ( sign.Products.Length > 0 && (!hasLook || Chance( .7 )) ) { var id = Pick( sign.Products ); AddOnce( v, id, Answer( id ) ); }
+		if ( sign.Sign == Sign.Echo ) v.Line = $"{v.Line} ... {v.Line}";
+		v.Note = sign.Sign == Sign.Geruch ? People.SmellNote : Chance( .35 ) ? Pick( People.WalkerNotes ) : Chance( .3 ) ? Pick( People.HumanNotes ) : null;
+		if ( Chance( .5 ) ) v.Tip = rng.Next( 3, 9 ) * 100;
+		return v;
+	}
+
+	public bool CanAsk( Visit v ) => Energy >= AskCost && v.Cart.Count( x => x.Asked ) < v.Patience;
+	public void Ask( Visit v, CartItem item ) { if ( item.Asked || !CanAsk( v ) ) return; item.Asked = true; Energy -= AskCost; }
+
+	public bool CanTalk( Visit v ) => !v.Talked && Energy >= (v.Mood == Mood.Hurry ? AskCost : TalkCost);
+
+	/// <summary>
+	/// Ausführliches Gespräch. Wer in Eile ist, lässt sich nicht darauf ein. Menschen verraten Wahres über
+	/// Kunden, die heute noch kommen; Skinwalker widersprechen sich und lenken den Verdacht auf Unschuldige.
+	/// </summary>
+	public List<string> Talk( Visit v )
+	{
+		if ( !CanTalk( v ) ) return new();
+		v.Talked = true;
+		if ( v.Mood == Mood.Hurry ) { Energy -= AskCost; return new() { Pick( People.Refuse ) }; }
+		Energy -= TalkCost; var p = v.Person; var lines = new List<string>();
+		if ( v.Walker ) lines.AddRange( Pick( p.WalkerTalks.Length > 0 ? p.WalkerTalks : People.StrangerWalkerTalks ) );
+		else
+		{
+			var stage = talkStage.GetValueOrDefault( p.Id ); var talk = p.Talks[Math.Min( stage, p.Talks.Length - 1 )];
+			lines.AddRange( talk.Lines ); talkStage[p.Id] = stage + 1;
+			if ( stage < p.Talks.Length ) Facts.Add( (Day, p.Id, talk.Fact) );
+		}
+		var later = Today.Where( x => x.Outcome == Outcome.Open && x != v && Today.IndexOf( x ) > Today.IndexOf( v ) && x.Person.Kind != PersonKind.Once ).ToList();
+		if ( later.Count > 0 && (v.Mood == Mood.Chatty || Chance( .5 )) )
+		{
+			var evil = later.Where( x => x.Walker ).ToList(); var good = later.Where( x => !x.Walker ).ToList();
+			string rumor = null;
+			if ( v.Walker ) { if ( good.Count > 0 ) rumor = string.Format( Pick( People.RumorWalker ), Pick( good ).Person.Name ); }
+			else if ( evil.Count > 0 ) rumor = string.Format( Pick( People.RumorWalker ), Pick( evil ).Person.Name );
+			else rumor = string.Format( Pick( People.RumorHuman ), Pick( good ).Person.Name );
+			if ( rumor is not null ) { lines.Add( rumor ); Rumors.Add( (Day, p.Name, rumor) ); }
+		}
+		return lines;
+	}
+
+	public bool CanDrink => DrinksToday < DrinksPerDay && Money >= DrinkPrice && Energy < MaxEnergy;
+	public void Drink() { if ( !CanDrink ) return; Money -= DrinkPrice; DrinksToday++; Energy = Math.Min( MaxEnergy, Energy + DrinkEnergy ); }
+
+	public void Serve( Visit v )
+	{
+		if ( v.Outcome != Outcome.Open ) return;
+		v.Outcome = Outcome.Served; Money += v.Total + v.Tip; History.Add( (Day, v) );
+		if ( v.Walker ) { Fed++; Threat += 8.5f; }
+	}
+
+	public void Report( Visit v )
+	{
+		if ( v.Outcome != Outcome.Open ) return;
+		v.Outcome = Outcome.Reported; History.Add( (Day, v) ); Gone.Add( v.Person.Id );
+		if ( v.Walker ) { Caught++; Threat = Math.Max( 0, Threat - 4 ); replaced.Remove( v.Person.Id ); }
+		else Innocents++;
+	}
+
+	// ------------------------------------------------------------ Nacht
+	/// <summary>Nach Ladenschluss: Miete, neue Opfer, dann stehen die News fest.</summary>
+	public void CloseShop()
+	{
+		Money = Math.Max( 0, Money - Rent ); shownDay = Math.Min( Day + 1, LastDay );
+		Threat = Math.Min( 100, Threat + 2 ); hints.Clear();
+		if ( Day >= LastDay ) return;
+		var fed = Today.Count( x => x.Walker && x.Outcome == Outcome.Served );
+		var n = fed >= 2 ? 2 : fed == 1 || Chance( .6 ) ? 1 : 0;
+		var pool = People.Regulars.Where( x => !Gone.Contains( x.Id ) && !replaced.Contains( x.Id ) && History.Any( h => h.Visit.Person == x ) ).OrderBy( _ => rng.Next() ).Take( n );
+		foreach ( var p in pool.ToList() ) { replaced.Add( p.Id ); hints.Add( p.Street ); }
+	}
+
+	public int Price( Security s ) => (int)(s.BasePrice * (1 + .08f * Math.Max( 0, Day - 1 )) / 50) * 50;
+	float ExpectedAttack => 12 + 3.2f * Day + Threat * .5f;
+	public string DangerText => ExpectedAttack switch { < 24 => "gering", < 40 => "mittel", < 58 => "hoch", _ => "extrem" };
+
+	public List<TvLine> BuildNews()
+	{
+		var l = new List<TvLine>();
+		if ( Day == 0 )
+		{
+			l.Add( new( "news", "SONDERSENDUNG", "Guten Abend. Es ist bestätigt: Etwas trägt die Haut von Menschen. Und es geht darin einkaufen." ) );
+			l.Add( new( "news", "GESICHT GLEICH, GEWOHNHEIT NICHT", "Sie kopieren das Gesicht, nicht die Gewohnheiten. Merken Sie sich, was Ihre Stammkunden kaufen." ) );
+		}
+		else
+		{
+			var reported = Today.Where( x => x.Outcome == Outcome.Reported ).ToList();
+			foreach ( var v in reported.Take( 4 ) )
+				l.Add( v.Walker ? new( "alarm", "MELDUNG BESTÄTIGT", $"{v.Person.Name}: Unter der Haut war nichts Menschliches mehr. Die Agentur dankt dem Laden." )
+					: new( "news", "TRAGISCHER IRRTUM", $"{v.Person.Name} ({v.Person.Street}) war ein Mensch. Die Agentur bedauert. Die Angehörigen nicht mehr." ) );
+			if ( reported.Count > 4 ) l.Add( new( "news", "VIELE MELDUNGEN", $"{reported.Count} Festnahmen an einem Tag. Vor den Häusern stehen leere Schuhe." ) );
+			var fed = Today.Count( x => x.Walker && x.Outcome == Outcome.Served );
+			if ( fed == 1 ) l.Add( new( "city", "ANGRIFF IN DER NACHT", "Eine Familie wurde gefunden. Daneben eine Einkaufstüte. Aus Ihrem Laden." ) );
+			if ( fed > 1 ) l.Add( new( "city", $"{fed} ANGRIFFE", $"{fed} Häuser stehen offen. Sie haben gut gegessen. Der Bon lag noch auf dem Tisch." ) );
+			foreach ( var s in hints ) l.Add( new( "city", "SCHREIE GEMELDET", $"Anwohner hörten Schreie. Straße: {s}. Am Morgen grüßte dort jeder ganz normal." ) );
+			l.Add( new( Threat >= 70 ? "news_true" : Threat >= 40 ? "news_wrong" : "news", "SCHUTZAGENTUR", Threat switch
+			{
+				< 25 => $"Auslastung {Threat:0} %. Die Lage ist unter Kontrolle.",
+				< 50 => $"Auslastung {Threat:0} %. Die Teams arbeiten in Doppelschichten.",
+				< 75 => $"Auslastung {Threat:0} %. Notrufe werden nicht mehr sofort beantwortet.",
+				_ => $"Auslastung {Threat:0} %. Bei 100 % kommt niemand mehr. Zu niemandem.",
+			} ) );
+		}
+		if ( Day >= LastDay ) { l.Add( new( "news", "DURCHHALTEN", "Morgen früh trifft die Armee ein. Es ist nur noch eine Nacht." ) ); return l; }
+		var sign = Catalog.Info( Plan.NewSign );
+		l.Add( new( "news", "NEUES ANZEICHEN: " + sign.Title.ToUpperInvariant(), sign.News ) );
+		l.Add( new( "news", "HINWEIS DER BEHÖRDE", Plan.PanicText ) );
+		l.Add( new( "ad_" + Plan.AdProduct, "WERBUNG", Plan.AdText ) );
+		return l;
+	}
+
+	public bool CanAfford( Security s ) => Money >= Price( s );
+
+	/// <summary>Schlafen. Gibt den Text für die Nacht zurück.</summary>
+	public string Sleep( Security s )
+	{
+		Energy = Math.Min( MaxEnergy, Energy / 2 + (Wounded ? 3 : 5) );
+		if ( Day == 0 ) return "Sie schlafen schlecht. Aber Sie schlafen.";
+		Money -= Price( s );
+		if ( Threat >= 100 ) { Ending = Ending.Overrun; return "Sie rufen die Agentur an. Es klingelt. Es klingelt im Flur."; }
+		var margin = ExpectedAttack * (.75f + .45f * (float)rng.NextDouble()) - s.Strength;
+		if ( margin > 0 )
+		{
+			if ( Wounded || margin > 32 ) { Ending = Ending.Killed; return s.Strength == 0 ? "Die Tür war nur eine Tür." : $"{s.Name}: hat nicht gereicht."; }
+			Wounded = true;
+			if ( Day < LastDay ) return "Etwas war in Ihrem Zimmer. Sie sind verletzt. Ein zweites Mal überleben Sie das nicht.";
+		}
+		if ( Day >= LastDay ) { Ending = Ending.Survived; return "Motoren. Stiefel. Eine Stimme durch ein Megafon. Es ist hell."; }
+		return margin > -10 ? "Es klopft. Dreimal. Dann hört man jemanden arbeiten. Dann nichts." : "Eine stille Nacht.";
+	}
+}

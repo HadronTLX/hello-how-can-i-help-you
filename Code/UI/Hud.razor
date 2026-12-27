@@ -1,0 +1,193 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+<root>
+	@if ( G is null ) { return; }
+
+	@if ( G.Phase == Phase.Title )
+	{
+		<div class="cover title">
+			<label class="logo">HELLO, HOW CAN I HELP YOU</label>
+			<label class="sub">Jeder kauft ein. Nicht jeder ist jemand.</label>
+			<div class="btn big" onclick=@(() => G.NewGame())>Schicht beginnen</div>
+			<label class="fine">Ware anklicken: nachfragen · 1: abkassieren · 2: melden · 3: reden · E: Koingstrong · Leertaste: weiter</label>
+		</div>
+	}
+	else if ( G.Phase == Phase.Sleeping )
+	{
+		<div class="cover black"><label class="sleep">@G.SleepText</label></div>
+	}
+	else if ( G.Phase == Phase.Ending )
+	{
+		<div class="cover end">
+			<label class="logo">@EndTitle</label>
+			<label class="sub">@EndText</label>
+			<div class="stats">
+				<label>@($"Überlebte Tage: {(R.Ending == Ending.Survived ? R.Day : R.Day - 1)} von {Run.LastDay}")</label>
+				<label>@($"Erkannte Skinwalker: {R.Caught}")</label>
+				<label>@($"Bediente Skinwalker: {R.Fed}")</label>
+				<label>@($"Gemeldete Unschuldige: {R.Innocents}")</label>
+			</div>
+			<div class="btn big" onclick=@G.BackToTitle>Zurück</div>
+		</div>
+	}
+	else
+	{
+		<div class="top">
+			<label class="day">@(R.Day == 0 ? "Vorabend" : $"Tag {R.Day} / {Run.LastDay}")</label>
+			<label class="money">@Euro( R.Money )</label>
+			<div class="energy">
+				<label>Energie</label>
+				<div class="cells">@for ( var i = 0; i < Run.MaxEnergy; i++ ) { <div class="cell @(i < R.Energy ? "full" : "")"></div> }</div>
+			</div>
+			@if ( G.Phase == Phase.Day )
+			{
+				<div class="btn small drink @(R.CanDrink ? "" : "off")" onclick=@G.Drink>@(R.DrinksToday >= Run.DrinksPerDay ? "Herzrasen. Genug für heute." : $"Koingstrong +{Run.DrinkEnergy} ({Euro( R.DrinkPrice )})")</div>
+			}
+			@if ( G.Phase == Phase.Day ) { <label class="count">@($"Kunde {G.CustomerNumber} / {R.Today.Count}")</label> }
+			@if ( R.Wounded ) { <label class="wound">Verletzt</label> }
+			<div class="btn small" onclick=@(() => book = !book)>@(book ? "Notizbuch schließen" : "Notizbuch")</div>
+		</div>
+
+		@if ( G.Phase == Phase.Day )
+		{
+			@if ( G.CanAct )
+			{
+				@for ( var i = 0; i < Math.Min( G.Items.Count, V.Cart.Count ); i++ )
+				{
+					var item = V.Cart[i]; var pos = ItemScreen( i );
+					<div class="hotspot @(item.Asked ? "asked" : "") @(R.CanAsk( V ) ? "" : "spent")" style="left: @(pos.x)%; top: @(pos.y)%;" onclick=@(() => G.Ask( item ))>
+						<label class="tag">@item.Product.Name</label>
+					</div>
+				}
+				<div class="bon">
+					<label class="h">BON</label>
+					@foreach ( var c in V.Cart ) { <div class="row"><label>@c.Product.Name</label><label>@Euro( c.Product.Price )</label></div> }
+					<div class="row sum"><label>Summe</label><label>@Euro( V.Total )</label></div>
+					@if ( V.Tip > 0 ) { <div class="row tip"><label>Trinkgeld</label><label>@($"+{Euro( V.Tip )}")</label></div> }
+				</div>
+			}
+			<div class="talk">
+				<div class="text">
+					@if ( G.Speaker.Length > 0 ) { <div class="line"><label class="who">@(G.Speaker + ":")</label>@if ( G.CanAct ) { <label class="mood">@($"wirkt {V.MoodText}")</label> }</div> }
+					<label class="speech">@G.TypedSpeech</label>
+					@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }
+				</div>
+				@if ( G.CanAct )
+				{
+					<div class="acts">
+						<div class="btn good" onclick=@G.Serve>Abkassieren</div>
+						<div class="btn bad" onclick=@G.Report>Melden</div>
+						<div class="btn talkbtn @(G.TalkGoesOn || R.CanTalk( V ) ? "" : "off")" onclick=@G.Talk>@(G.TalkGoesOn ? "Weiter zuhören" : V.Talked ? "Schon geredet" : $"Reden (-{Run.TalkCost})")</div>
+						<label class="fine">@($"Nachfragen: {V.Patience - V.Cart.Count( x => x.Asked )} übrig, je -{Run.AskCost}")</label>
+					</div>
+				}
+			</div>
+		}
+		else
+		{
+			<div class="night">
+				@if ( R.Day > 0 )
+				{
+					<label class="h">Schutz für die Nacht</label>
+					<label class="fine">@($"Miete ist bezahlt: -{Euro( Run.Rent )}")</label>
+					<label class="fine">@($"Erwartete Bedrohung: {R.DangerText}")</label>
+					@foreach ( var s in Run.Protection )
+					{
+						<div class="sec @(G.ChosenSecurity == s ? "on" : "") @(R.CanAfford( s ) ? "" : "off")" onclick=@(() => G.BuySecurity( s ))>
+							<div class="row"><label class="n">@s.Name</label><label>@(s.BasePrice == 0 ? "0 €" : Euro( R.Price( s ) ))</label></div>
+							<label class="fine">@s.About</label>
+						</div>
+					}
+				}
+				else
+				{
+					<label class="h">Morgen ist Ihr erster Tag</label>
+					<label class="fine">Sehen Sie die Nachrichten. Dann schlafen Sie. Ab morgen kostet die Nacht Geld.</label>
+				}
+				<div class="btn big @(G.CanSleep ? "" : "off")" onclick=@G.GoToSleep>Schlafen</div>
+				<label class="fine">@SleepHint</label>
+			</div>
+			<div class="talk">
+				<div class="text">
+					<label class="who">@G.Tv.Head</label>
+					<label class="speech">@G.Tv.Text</label>
+				</div>
+				<div class="acts">
+					@if ( !G.NewsDone ) { <div class="btn" onclick=@G.NextNews>@($"Weiter ({G.NewsIndex + 1}/{G.News.Count})")</div> }
+					else { <label class="fine">Sendeschluss</label> }
+				</div>
+			</div>
+		}
+
+		@if ( book )
+		{
+			<div class="book">
+				<div class="col">
+					<label class="h">Stammkunden</label>
+					@foreach ( var p in People.Regulars.Where( x => R.History.Any( h => h.Visit.Person == x ) ) )
+					{
+						<div class="entry @(R.Gone.Contains( p.Id ) ? "gone" : "")">
+							<label class="n">@(p.Name + (R.Gone.Contains( p.Id ) ? " (gemeldet)" : ""))</label>
+							<label class="fine">@($"{p.About} Wohnt: {p.Street}.")</label>
+							@foreach ( var f in R.Facts.Where( x => x.PersonId == p.Id ) ) { <label class="fact">@f.Text</label> }
+							@foreach ( var h in R.History.Where( x => x.Visit.Person == p ).TakeLast( 3 ) )
+							{
+								<label class="buy">@($"Tag {h.Day}: " + string.Join( ", ", h.Visit.Cart.Select( c => c.Product.Name ) ))</label>
+							}
+						</div>
+					}
+				</div>
+				<div class="col">
+					<label class="h">Anzeichen</label>
+					<div class="entry"><label class="n">Gewohnheit</label><label class="fine">Kopieren das Gesicht, nicht den Einkauf.</label></div>
+					@foreach ( var s in R.KnownSigns )
+					{
+						<div class="entry"><label class="n">@s.Title</label><label class="fine">@s.Note</label></div>
+					}
+					@if ( R.Rumors.Count > 0 )
+					{
+						<label class="h">Gehört</label>
+						@foreach ( var x in R.Rumors.TakeLast( 5 ).Reverse() ) { <label class="buy">@($"Tag {x.Day}, {x.From}: {x.Text}")</label> }
+					}
+					<label class="h">Gerade im Fernsehen</label>
+					<label class="fine">@("Werbung: " + Catalog.Get( R.Plan.AdProduct ).Name)</label>
+					<label class="fine">@("Behörde empfiehlt: " + Catalog.Get( R.Plan.PanicProduct ).Name)</label>
+				</div>
+			</div>
+		}
+		@if ( G.Banner.Length > 0 ) { <div class="banner"><label>@G.Banner</label></div> }
+	}
+</root>
+@code
+{
+	bool book;
+	ShopGame G => ShopGame.Current;
+	Run R => G.Run;
+	Visit V => G.Visit;
+	public static string Euro( int cents ) => $"{cents / 100},{cents % 100:00} €";
+
+	Vector2 ItemScreen( int i )
+	{
+		if ( !G.Items[i].IsValid() || !G.Camera.IsValid() ) return default;
+		return G.Camera.PointToScreenNormal( G.Items[i].WorldPosition ) * 100;
+	}
+
+	string SleepHint => G.CanSleep ? "" : !G.NewsDone ? "Erst die Nachrichten zu Ende sehen." : "Erst über den Schutz entscheiden.";
+
+	string EndTitle => R.Ending switch { Ending.Overrun => "NIEMAND GEHT RAN", Ending.Killed => "SIE HABEN GEÖFFNET", _ => R.Innocents switch { 0 => "MORGEN", < 4 => "ES IST VORBEI", _ => "DIE LEERE STADT" } };
+	string EndText => R.Ending switch
+	{
+		Ending.Overrun => "Sie haben alle bedient. Alle sind satt geworden. Die Schutzagentur ist überlastet, und die Stadt ist still.",
+		Ending.Killed when R.Innocents >= 5 => "Sie haben alle gemeldet. Niemand kaufte mehr ein, niemand bezahlte mehr. Es war keiner übrig, der Sie hätte hören können.",
+		Ending.Killed => "Der Schutz hat nicht gereicht. Am nächsten Tag öffnet der Laden pünktlich. Mit Ihrem Gesicht.",
+		_ => R.Innocents switch
+		{
+			0 => "Sie haben niemandem unrecht getan. Die Kunden kommen wieder. So wie immer.",
+			< 4 => "Sie leben. Einige andere nicht, weil Sie sich geirrt haben.",
+			_ => "Die Armee findet einen offenen Laden und leere Straßen. Die Monster waren in der Minderheit.",
+		},
+	};
+
+	protected override int BuildHash() => HashCode.Combine( Time.Now );
+}

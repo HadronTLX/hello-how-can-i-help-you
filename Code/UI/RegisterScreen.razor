@@ -1,0 +1,17 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@* Anzeige auf der Kasse *@
+<root><label class="t">@Text</label></root>
+@code
+{
+	string Text
+	{
+		get
+		{
+			var g = ShopGame.Current;
+			return g?.Visit is { } v && g.CanAct ? Hud.Euro( v.Total + v.Tip ) : "$ $";
+		}
+	}
+	protected override int BuildHash() => HashCode.Combine( Text );
+}
