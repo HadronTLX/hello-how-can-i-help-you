@@ -47,6 +47,7 @@ public sealed class ShopGame : Component
 	{
 		foreach ( var l in RoomRoot.Components.GetAll<Light>( FindMode.EverythingInSelfAndDescendants ).Where( x => x.Tags.Has( "shoplight" ) ) ) lights[l] = l.LightColor;
 		foreach ( var t in RoomRoot.Components.GetAll<RoomBox>( FindMode.EverythingInSelfAndDescendants ).Where( x => x.Tags.Has( "shoplight" ) ) ) tubes[t] = t.Tint;
+		if ( Run is not null ) return; // schon beim Laden gestartet
 		Customer.Hide(); SetPhase( Phase.Title );
 	}
 
