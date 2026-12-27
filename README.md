@@ -14,7 +14,7 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 | Taste | Aktion |
 |---|---|
 | WASD, Maus | laufen und umsehen (an der Kasse: aufstehen) |
-| E | benutzen: Tür aufschließen, Kunden hereinlassen, Kasse, Fernseher, Fenster, Bett |
+| E | benutzen: Tür aufschließen, Kasse, Fernseher, Fenster, Spiegel, Bett |
 | Tab | Notizbuch |
 | Ware anklicken | nachfragen (1 Energie) |
 | 1 | abkassieren |
@@ -26,6 +26,9 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 ## Ändern
 
 - `Code/Logic/People.cs`: Kunden, Dialoge, Gespräche
+- `Code/Logic/ItemTalk.cs`: Kommentare zu den Waren
+- `Code/Logic/Double.cs`: der Doppelgänger, alles was er nachts sagt
+- `Code/Logic/Mission.cs`: der geheime Auftrag im Intro
 - `Code/Logic/Catalog.cs`: Produkte, Werbung, Anzeichen, Tage
 - `Code/Logic/Run.cs`: Regeln, Preise, Energie
 - `Assets/textures`: PNGs von Kunden, Produkten und TV (gleicher Dateiname = sofort ausgetauscht)

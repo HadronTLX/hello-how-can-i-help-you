@@ -9,9 +9,22 @@
 		<div class="cover title">
 			<label class="logo">HELLO, HOW CAN I HELP YOU</label>
 			<label class="sub">Jeder kauft ein. Nicht jeder ist jemand.</label>
-			<div class="btn big" onclick=@(() => G.NewGame())>Schicht beginnen</div>
+			<div class="btn big" onclick=@G.StartIntro>Auftrag annehmen</div>
 			<label class="fine">WASD: laufen · Maus: umsehen · E: benutzen · Tab: Notizbuch · Q: Koingstrong</label>
 			<label class="fine">An der Kasse: Ware anklicken: nachfragen · 1: abkassieren · 2: melden · 3: reden · Leertaste: weiter</label>
+		</div>
+	}
+	else if ( G.Phase == Phase.Intro )
+	{
+		<div class="cover black">
+			<div class="file">
+				<div class="photo"><div class="pic"><div class="img" style="background-image: url( textures/people/player_base.png )"></div></div><label class="cap">DECKNAME: KASSIERER</label></div>
+				<div class="body">
+					<label class="stamp">@Mission.Pages[G.IntroPage].Head</label>
+					<label class="para">@G.TypedSpeech</label>
+					<div class="row"><div class="btn" onclick=@G.NextPage>@(G.IntroPage == Mission.Pages.Length - 1 ? "Verstanden" : "Weiter")</div><div class="btn small" onclick=@G.SkipIntro>Überspringen</div></div>
+				</div>
+			</div>
 		</div>
 	}
 	else if ( G.Phase == Phase.Sleeping )
@@ -60,6 +73,21 @@
 			{
 				<div class="sub-tv"><label class="who">@G.Tv.Head</label><label class="speech">@G.Tv.Text</label>@if ( G.Phase == Phase.Night && !G.NewsDone ) { <label class="fine">Leertaste: weiter</label> }</div>
 			}
+			else if ( G.Phase == Phase.Visit && G.Visitor.State != NightVisitor.Step.Knocking )
+			{
+				<div class="sub-tv him">
+					@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }
+					@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }
+					@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }
+					@if ( G.Visitor.State == NightVisitor.Step.Choosing )
+					{
+						@for ( var i = 0; i < G.Visitor.Topics.Count; i++ ) { <label class="opt">@($"[{i + 1}] {G.Visitor.Topics[i].Question}")</label> }
+						<label class="opt">[4] Schweigen</label>
+						<label class="fine">@($"Noch {G.Visitor.TopicsLeft} Fragen. Er lügt nie, aber jede Antwort macht ihn Ihnen ähnlicher.")</label>
+					}
+					else if ( G.Visitor.State == NightVisitor.Step.Talking ) { <label class="fine">Leertaste: weiter</label> }
+				</div>
+			}
 			else if ( G.Sight.Length > 0 ) { <div class="sub-tv"><label class="note">@G.Sight</label></div> }
 			else if ( G.Phase == Phase.Day && (G.Speech.Length > 0 || G.Narration.Length > 0) )
 			{
@@ -95,14 +123,14 @@
 					<div class="acts">
 						<div class="btn good" onclick=@G.Serve>Abkassieren</div>
 						<div class="btn bad" onclick=@G.Report>Melden</div>
-						<div class="btn talkbtn @(G.TalkGoesOn || R.CanTalk( V ) ? "" : "off")" onclick=@G.Talk>@(G.TalkGoesOn ? "Weiter zuhören" : V.Talked ? "Schon geredet" : $"Reden (-{Run.TalkCost})")</div>
+						<div class="btn talkbtn @(G.TalkGoesOn || R.CanTalk( V ) ? "" : "off")" onclick=@G.Talk>@(G.TalkGoesOn ? "Weiter zuhören" : V.Talked ? "Schon geredet" : $"Reden (-{R.CostToTalk( V )})")</div>
 						<label class="fine">@($"Nachfragen: {V.Patience - V.Cart.Count( x => x.Asked )} übrig, je -{Run.AskCost}")</label>
 					</div>
 				}
-				else if ( G.SomeoneWaits || G.ShopClosed )
+				else if ( G.ShopClosed )
 				{
 					<div class="acts">
-						<div class="btn open" onclick=@G.UseDoor>@(G.ShopClosed ? "Türöffner: Laden auf" : "Hereinlassen (E)")</div>
+						<div class="btn open" onclick=@G.UseDoor>Laden aufschließen (E)</div>
 						<label class="fine">WASD: aufstehen und selbst nachsehen</label>
 					</div>
 				}
@@ -116,6 +144,7 @@
 					<label class="h">Schutz für die Nacht</label>
 					<label class="fine">@($"Miete ist bezahlt: -{Euro( Run.Rent )}")</label>
 					<label class="fine">@($"Erwartete Bedrohung: {R.DangerText}")</label>
+					<label class="fine">@(R.VisitCount == 0 ? "Die Agentur empfiehlt dringend Schutz." : $"Dass Er kommt: {(R.VisitChance >= 1 ? "sicher" : R.VisitChance > .7f ? "sehr wahrscheinlich" : "möglich")}")</label>
 					@foreach ( var s in Run.Protection )
 					{
 						<div class="sec @(G.ChosenSecurity == s ? "on" : "") @(R.CanAfford( s ) ? "" : "off")" onclick=@(() => G.BuySecurity( s ))>
@@ -127,7 +156,7 @@
 				else
 				{
 					<label class="h">Morgen ist Ihr erster Tag</label>
-					<label class="fine">Die Nachrichten laufen im Fernsehen, danach können Sie schlafen. Ab morgen kostet die Nacht Geld. Mit WASD laufen Sie durch den Laden.</label>
+					<label class="fine">Die Nachrichten laufen im Fernsehen, danach können Sie schlafen. Ab morgen kostet die Nacht Geld. Mit WASD laufen Sie herum. Hinten rechts ist Ihr Schlafzimmer mit Spiegel.</label>
 				}
 				<div class="btn big @(G.CanSleep ? "" : "off")" onclick=@G.GoToSleep>Schlafen</div>
 				<label class="fine">@SleepHint</label>
@@ -152,7 +181,7 @@
 					@foreach ( var p in People.Regulars.Where( x => R.History.Any( h => h.Visit.Person == x ) ) )
 					{
 						<div class="entry @(R.Gone.Contains( p.Id ) ? "gone" : "")">
-							<label class="n">@(p.Name + (R.Gone.Contains( p.Id ) ? " (gemeldet)" : ""))</label>
+							<label class="n">@(p.Name + (R.Gone.Contains( p.Id ) ? " (gemeldet)" : $" · {Trust.Names[R.TrustLevel( p.Id )]}"))</label>
 							<label class="fine">@($"{p.About} Wohnt: {p.Street}.")</label>
 							@foreach ( var f in R.Facts.Where( x => x.PersonId == p.Id ) ) { <label class="fact">@f.Text</label> }
 							@foreach ( var h in R.History.Where( x => x.Visit.Person == p ).TakeLast( 3 ) )
@@ -198,11 +227,11 @@
 
 	string SleepHint => G.CanSleep ? "" : !G.NewsDone ? "Die Nachrichten laufen noch." : "Erst über den Schutz entscheiden.";
 
-	string EndTitle => R.Ending switch { Ending.Overrun => "NIEMAND GEHT RAN", Ending.Killed => "SIE HABEN GEÖFFNET", _ => R.Innocents switch { 0 => "MORGEN", < 4 => "ES IST VORBEI", _ => "DIE LEERE STADT" } };
+	string EndTitle => R.Ending switch { Ending.Overrun => "NIEMAND GEHT RAN", Ending.Killed => "DER NÄCHSTE, BITTE", _ => R.Innocents switch { 0 => "MORGEN", < 4 => "ES IST VORBEI", _ => "DIE LEERE STADT" } };
 	string EndText => R.Ending switch
 	{
 		Ending.Overrun => "Sie haben alle bedient. Alle sind satt geworden. Die Schutzagentur ist überlastet, und die Stadt ist still.",
-		Ending.Killed when R.Innocents >= 5 => "Sie haben alle gemeldet. Niemand kaufte mehr ein, niemand bezahlte mehr. Es war keiner übrig, der Sie hätte hören können.",
+		Ending.Killed when R.Innocents >= 5 => "Sie haben alle gemeldet. Niemand kaufte mehr ein, niemand bezahlte mehr. Als Er kam, war keiner übrig, der den Unterschied bemerkt hätte.",
 		Ending.Killed => "Der Schutz hat nicht gereicht. Am nächsten Tag öffnet der Laden pünktlich. Mit Ihrem Gesicht.",
 		_ => R.Innocents switch
 		{

@@ -29,6 +29,12 @@ Hud {
 	.prompt { position: absolute; left: 0; right: 0; top: 56%; flex-direction: row; justify-content: center; align-items: center; gap: 12px; font-size: 24px; text-shadow: 0px 0px 8px black; .key { background-color: $ink; color: $paper; font-weight: 900; padding: 2px 12px; text-shadow: none; } }
 	.sub-tv { position: absolute; left: 20%; right: 20%; bottom: 50px; flex-direction: column; align-items: center; gap: 6px; background-color: rgba( 14, 12, 9, 0.85 ); padding: 14px 28px; .who { color: #d9c46a; font-weight: 800; font-size: 22px; } .speech { font-size: 25px; text-align: center; } .note { color: $dim; font-size: 21px; font-style: italic; text-align: center; } }
 
+	.him { border: 2px solid #5a1a14; .opt { font-size: 23px; color: $ink; } .who { color: #c4513f; } }
+	.file { flex-direction: row; width: 1180px; min-height: 520px; background-color: #cfc6a8; color: #211d14; padding: 46px; gap: 46px; border: 4px solid #4a3a26;
+		.pic { position: relative; } .photo { flex-direction: column; width: 280px; flex-shrink: 0; background-color: #e6dfc6; padding: 16px; height: 380px; align-items: center; .pic { width: 248px; height: 300px; background-color: #59625c; overflow: hidden; .img { position: absolute; left: -36px; top: 6px; width: 320px; height: 640px; background-size: 100% 100%; image-rendering: point; } } .cap { font-size: 18px; font-weight: 800; margin-top: 14px; } }
+		.body { flex-direction: column; flex-grow: 1; flex-shrink: 1; gap: 24px; justify-content: space-between; } .stamp { font-size: 46px; font-weight: 900; color: #9c2317; letter-spacing: 3px; } .para { font-size: 29px; flex-grow: 1; } .btn { color: $ink; } .row { align-items: center; }
+	}
+
 	.hotspot {
 		position: absolute; width: 8%; height: 17%; transform: translate( -50% -50% ); pointer-events: all; cursor: pointer; justify-content: center; align-items: flex-start; border: 2px solid transparent;
 		.tag { opacity: 0; background-color: $paper; border: 1px solid $line; padding: 2px 10px; font-size: 18px; margin-top: -30px; white-space: nowrap; }

@@ -11,7 +11,7 @@ public sealed class ShopPlayer : Component
 	[Property] public Vector3 CounterEye { get; set; } = new( 0, 0, 62 );
 	[Property] public float Speed { get; set; } = 105;
 	[Property] public float Radius { get; set; } = 13;
-	[Property] public Vector3 RoomMin { get; set; } = new( -70, -206, 0 );
+	[Property] public Vector3 RoomMin { get; set; } = new( -70, -372, 0 );
 	[Property] public Vector3 RoomMax { get; set; } = new( 236, 206, 0 );
 
 	public bool AtCounter { get; private set; } = true;
@@ -29,7 +29,9 @@ public sealed class ShopPlayer : Component
 		new( "tv", new( 120, -45, 71 ), 330, .965f ),
 		new( "counter", new( 55, -20, 46 ), 100, .80f ),
 		new( "window", new( -72, 0, 64 ), 170, .72f ),
-		new( "bed", new( -44, 158, 8 ), 95, .88f ),
+		new( "bed", new( -44, -330, 24 ), 95, .82f ),
+		new( "mirror", new( 46, -370, 60 ), 150, .88f ),
+		new( "bedwindow", new( -72, -292, 64 ), 120, .80f ),
 	};
 
 	/// <summary>Kundschaft im Laden: schiebt einen sanft zur Seite, statt durch einen hindurchzulaufen.</summary>

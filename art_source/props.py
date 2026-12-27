@@ -153,7 +153,7 @@ PRODUCTS = {
  "lotion": lambda: bottle((206,180,186), (244,232,226), "HAUT\nMILCH", (150,110,120), w=200, h=370, sz=42, neck=70), "pflaster": plaster, "sonnenbrille": shades,
  "augentropfen": lambda: bottle((190,206,210), (90,140,170), "AUGEN\nTROPFEN", (230,230,226), (240,240,236), 180, 280, 32, 40), "deo": lambda: can((44,54,66), (70,120,130), "ARKTIS\nDEO", w=130, h=380, sz=32),
  "salz": lambda: box((60,90,130), "SALZ", (236,236,230), 210, 330, 64, stripe=(230,230,226)), "kerzen": candle, "batterien": batteries, "leber": lambda: tray(d_leber, col=(206,202,192)),
- "koingstrong": lambda: can((22,22,26), (40,46,40), "KOING\nSTRONG", (150,240,60), w=156, h=350, sz=33), "bepsi": lambda: can((30,62,150), (214,216,220), "BEPSI", (170,30,40), w=180, h=290, sz=50), "suppe": lambda: can((170,60,40), (232,214,170), "SUPPE", (120,30,20), w=220, h=270, sz=52),
+ "volta": lambda: can((26,26,30), (196,214,40), "VOLTA", (18,18,20), w=150, h=340, sz=44), "koingstrong": lambda: can((22,22,26), (40,46,40), "KOING\nSTRONG", (150,240,60), w=156, h=350, sz=33), "bepsi": lambda: can((30,62,150), (214,216,220), "BEPSI", (170,30,40), w=180, h=290, sz=50), "suppe": lambda: can((170,60,40), (232,214,170), "SUPPE", (120,30,20), w=220, h=270, sz=52),
  "tee": lambda: box((82,108,70), "KRÄUTER\nTEE", (230,220,180), 270, 240, 46, stripe=(180,160,90)), "klebeband": tape,
 }
 imgs = {}
@@ -249,7 +249,7 @@ def screens():
     for n, var, c in (("news", "base", (.10,.2,.32)), ("news_wrong", "eyes", (.10,.2,.32)), ("news_true", "true", (.3,.04,.04))):
         im = bg(c, tuple(k*.4 for k in c), 21); p = Image.open(f"{PEOPLE_OUT}/sprecherin_{var}.png").convert("RGBA").crop((0, 0, 300, 380)).resize((190, 240), Image.NEAREST); im.alpha_composite(p, (30, 8)); 
         d = ImageDraw.Draw(im); d.rectangle((206, 26, 304, 96), fill=(170,30,30)); d.text((255, 61), "NEWS", font=font(32), fill=(240,236,220), anchor="mm"); out(im, n)
-    for i, (k, t, c) in enumerate((("koingstrong","KOING!\nSTRONG!",(.16,.42,.10)), ("mett","SO FRISCH!",(.55,.16,.12)), ("haarfarbe","SEI WIEDER\nDU.",(.45,.28,.2)), ("zahnpasta","LÄCHELN!",(.2,.42,.6)), ("lotion","WIE NEUE\nHAUT",(.6,.36,.42)), ("sonnenbrille","SEHEN IST\nALLES",(.6,.45,.1)), ("deo","RIECH NACH\nMENSCH",(.12,.4,.44)))):
+    for i, (k, t, c) in enumerate((("volta","WACH.\nIMMER.",(.5,.55,.08)), ("koingstrong","KOING!\nSTRONG!",(.16,.42,.10)), ("mett","SO FRISCH!",(.55,.16,.12)), ("haarfarbe","SEI WIEDER\nDU.",(.45,.28,.2)), ("zahnpasta","LÄCHELN!",(.2,.42,.6)), ("lotion","WIE NEUE\nHAUT",(.6,.36,.42)), ("sonnenbrille","SEHEN IST\nALLES",(.6,.45,.1)), ("deo","RIECH NACH\nMENSCH",(.12,.4,.44)))):
         im = bg(c, tuple(v*.35 for v in c), 30+i); d = ImageDraw.Draw(im); cx, cy = 100, 124
         d.polygon([(cx+np.cos(a)*(96 if j % 2 else 70), cy+np.sin(a)*(96 if j % 2 else 70)) for j, a in enumerate(np.linspace(0, 2*np.pi, 32, endpoint=False))], fill=(230,206,90))
         im.alpha_composite(imgs[k].resize((130, 130), Image.LANCZOS), (35, 54)); d.multiline_text((250, 110), t, font=font(19), fill=(250,244,220), anchor="mm", align="center"); out(im, "ad_"+k)

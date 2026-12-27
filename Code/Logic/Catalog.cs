@@ -23,7 +23,7 @@ public static class Catalog
 		new( "schokolade", "Schokolade", 190 ), new( "zeitung", "Tagblatt", 220 ), new( "wasser", "Wasser", 110 ), new( "haarfarbe", "Haarfarbe Braun", 650 ),
 		new( "muetze", "Wollmütze", 900 ), new( "kleber", "Sekundenkleber", 390 ), new( "lotion", "Hautmilch", 480 ), new( "pflaster", "Pflaster", 340 ),
 		new( "sonnenbrille", "Sonnenbrille", 990 ), new( "augentropfen", "Augentropfen", 560 ), new( "deo", "Deo Arktis", 310 ), new( "salz", "Salz", 90 ),
-		new( "kerzen", "Kerzen", 380 ), new( "batterien", "Batterien", 520 ), new( "leber", "Rohe Leber", 420 ), new( "koingstrong", "Koingstrong", 240 ), new( "bepsi", "Bepsi", 170 ),
+		new( "kerzen", "Kerzen", 380 ), new( "batterien", "Batterien", 520 ), new( "leber", "Rohe Leber", 420 ), new( "volta", "VOLTA Energy", 240 ), new( "koingstrong", "Koingstrong", 290 ), new( "bepsi", "Bepsi", 170 ),
 		new( "suppe", "Dosensuppe", 230 ), new( "tee", "Kräutertee", 270 ), new( "klebeband", "Klebeband", 290 ),
 	};
 	static readonly Dictionary<string, Product> byId = list.ToDictionary( x => x.Id );
@@ -40,12 +40,14 @@ public static class Catalog
 		new( Sign.Geruch, "Süßlicher Geruch", "Was sie tragen, verdirbt. Sie überdecken den Geruch.", "Riechen süßlich. Kaufen Deo, Kerzen.", new[]{ "deo", "kerzen" }, Array.Empty<string>() ),
 		new( Sign.Echo, "Echo", "Sie haben sprechen gelernt, indem sie zuhörten. Manche wiederholen sich. Manche wiederholen sich.", "Wiederholen ihre Sätze.", Array.Empty<string>(), Array.Empty<string>() ),
 	};
+	/// <summary>Läuft jeden Tag zwischendurch: der Drink, den man selbst trinkt.</summary>
+	public const string DrinkSpot = "Koingstrong! Koing! Strong! Wer viel redet, braucht viel Energie.";
 	public static SignInfo Info( Sign s ) => Signs[(int)s];
 
 	/// <summary>Index 0 = Tag 1.</summary>
 	public static readonly DayPlan[] Days =
 	{
-		new( Sign.Fleisch, "koingstrong", "Koingstrong! Koing! Strong! Wer redet, braucht Energie. Jetzt auch in Ihrem Laden.", "wasser", "Das Wasserwerk meldet Trübungen. Bitte halten Sie Trinkwasser im Haus.", 6, 1 ),
+		new( Sign.Fleisch, "volta", "VOLTA Energy. Wach. Immer. Jetzt auch in Ihrem Laden!", "wasser", "Das Wasserwerk meldet Trübungen. Bitte halten Sie Trinkwasser im Haus.", 6, 1 ),
 		new( Sign.Haare, "mett", "Metzgermeister Mett. So frisch, es zuckt noch! Diese Woche in aller Munde.", "batterien", "Für morgen sind Stromausfälle angekündigt. Halten Sie Batterien bereit.", 7, 2 ),
 		new( Sign.Zaehne, "haarfarbe", "GLORIA Haarfarbe. Sei wieder du. Natürliches Braun für jedes Alter.", "salz", "Hausmittel des Tages: Salz auf der Türschwelle. Die Behörde kommentiert das nicht.", 7, 2 ),
 		new( Sign.Haut, "zahnpasta", "Weissblitz. Lächeln! Alle sollen es sehen. ALLE.", "suppe", "Lieferengpässe erwartet. Die Behörde empfiehlt Konserven für drei Tage.", 8, 3 ),

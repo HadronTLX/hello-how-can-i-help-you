@@ -44,9 +44,17 @@ PEOPLE = {
  "musiker":   P(skin=(202,166,148), hair=(24,22,28), style="bob", cloth=(28,26,30), shirt=(110,30,34), w=.88, h=1.07, jaw=.85, build=.84, lid=.02),
  "braut":     P(skin=(226,192,176), hair=(92,64,44), style="bun", cloth=(206,202,192), shirt=(214,210,202), w=.9, jaw=.8, nose=.8, build=.8, eye=1.18, lid=.15, dress=True),
  "monteur":   P(skin=(192,142,112), hair=(70,58,48), style="bald", cloth=(56,76,104), shirt=(90,90,90), w=1.06, jaw=1.14, nose=1.1, build=1.2, age=.4),
+ # Der Kassierer (Spieler) und sein Doppelgänger, der ihm Nacht für Nacht ähnlicher wird
+ "player":  P(skin=(202,160,136), hair=(74,52,38), cloth=(46,86,62), shirt=(196,188,166), age=.25, lid=.07, w=.96),
+ "double1": P(skin=(128,126,120), hair=(40,36,34), style="bald", cloth=(34,34,38), shirt=(60,58,56), h=1.1, w=.86, jaw=.9, build=.9),
+ "double2": P(skin=(150,138,126), hair=(56,44,36), cloth=(38,52,46), shirt=(110,104,94), h=1.08, w=.88, jaw=.9, build=.94, eye=1.25),
+ "double3": P(skin=(172,146,128), hair=(66,48,38), cloth=(42,70,54), shirt=(150,144,128), h=1.06, w=.91, eye=1.25, lid=.2),
+ "double4": P(skin=(192,154,132), hair=(72,50,38), cloth=(45,80,60), shirt=(182,174,154), h=1.05, w=.94, eye=1.3, lid=.22, mouth=1.15),
+ "double5": P(skin=(204,162,138), hair=(74,52,38), cloth=(46,86,62), shirt=(196,188,166), h=1.03, w=.96, eye=1.22, lid=.24, mouth=1.3, build=1.08),
  # Fernsehen
  "sprecherin":P(skin=(214,178,160), hair=(196,170,116), style="bob", cloth=(110,36,44), shirt=(214,208,198), w=.93, jaw=.86, nose=.88, build=.88, eye=1.1, lid=.14),
 }
+DOUBLE = dict(double1="true", double2="patchy+peel+eyes", double3="patchy+teeth+eyes", double4="teeth+eyes+peel", double5="teeth")
 VARIANTS = ["base", "hat", "shades", "patchy", "teeth", "peel", "eyes", "true"]
 
 # ---------------------------------------------------------------- SDF
@@ -76,7 +84,7 @@ def scene(p, c, var, sd):
     # leichte Schiefe: niemand hier ist ganz symmetrisch
     x = x + .045*np.sin(y*1.6+sd) ; y = y + .03*x*np.sin(sd*3)
     p = (x, y, z)
-    true = var == "true"
+    true = "true" in var
     long = .42 if true else 0.
     w, h, j = c["w"], c["h"], c["jaw"]
     ax = np.abs(x); q = (ax, y, z)
@@ -95,7 +103,7 @@ def scene(p, c, var, sd):
     # Lippen
     m = .24*c["mouth"]
     my = -.52
-    if var == "teeth": m *= 1.65
+    if "teeth" in var: m *= 1.65
     lz = .67
     d = smin(d, ell(p, (0, my+.045, lz), (m, .05, .085)), .05)
     d = smin(d, ell(p, (0, my-.055, lz-.01), (m*.85, .06, .085)), .05)
@@ -103,21 +111,21 @@ def scene(p, c, var, sd):
         d = smax(d, -ell(p, (0, -.86, .72), (.27, .46, .5)), .06)
         d = smax(d, -sph(q, (.3*w, .06, .78), .24), .05)
     d = smin(d, cap(p, (0, -.8, -.1), (0, -1.9, -.18), .39*(.55+.45*c["build"])), .2)
-    if var in ("peel", "true"):
+    if ("peel" in var or "true" in var):
         d = d + .022*np.clip(noise3(p, 5., sd)*3, -1, 1)
     # Lider
     e, ex, ez = c["eye"], .3*w, .64
     er = .158*e
     if not true:
-        lid = c["lid"] + (.05 if var == "eyes" else 0)
+        lid = c["lid"] + (.05 if "eyes" in var else 0)
         d = smin(d, smax(sph(q, (ex, .06, ez), er+.022), (.06+lid*.9) - y, .015), .02)
         d = smin(d, smax(sph(q, (ex, .06, ez), er+.018), y - (.06-.085), .015), .02)
     out = [(d, SKIN)]
     out.append((sph(q, (ex, .06, ez-(.12 if true else 0)), er), EYE))
     # Haare
     st = c["style"]; hat = c["hat"]
-    if var == "hat": hat = "beanie"
-    if var == "patchy": hat = None
+    if "hat" in var: hat = "beanie"
+    if "patchy" in var: hat = None
     hn = .03*noise3(p, 9, sd)
     def shell(g): return ell(p, (0, .19, -.07), (.8*w+g, 1.0*h+g*.8, .9+g))
     if st != "bald":
@@ -127,18 +135,18 @@ def scene(p, c, var, sd):
             lo = -1.75 if st == "long" else -.62
             s = cap(q, (.74*w, .35, -.12), (.8*w, lo, -.02), .2) + hn*1.2 + .018*np.sin(x*46)
             hd = smin(hd, s, .16)
-        if st == "bun" and var != "hat":
+        if st == "bun" and "hat" not in var:
             hd = np.minimum(hd, sph(p, (.0, 1.23*h, -.25), .3)+hn)
         if st == "curly":
             hd = smin(hd, sph(q, (.78*w, .1, -.15), .34)+hn*4, .15)
-        if var in ("patchy", "true"):
+        if ("patchy" in var or "true" in var):
             hd = np.maximum(hd, (-.15-y+.5*noise3(p, 6, sd))*.5)
-            hd = np.maximum(hd, .13*(noise3(p, 3.6, sd+2)+.05 if var == "patchy" else noise3(p, 3.6, sd)+.55))
+            hd = np.maximum(hd, .13*(noise3(p, 3.6, sd+2)+.05 if "patchy" in var else noise3(p, 3.6, sd)+.55))
         out.append((hd, HAIR))
     if c["beard"]:
         b = np.maximum(ell(p, (0, -.55, .1), (.6*j, .66, .68))+hn*1.4, y+.3-.35*ax)
         b = np.maximum(b, -ell(p, (0, my, .75), (m*.9, .09, .4)))
-        if var != "true": out.append((b, HAIR))
+        if "true" not in var: out.append((b, HAIR))
     # Kleidung
     bu = c["build"]
     P0 = p; p = (x, y-.36, z); q = (ax, y-.36, z)
@@ -170,8 +178,8 @@ def scene(p, c, var, sd):
         b = np.maximum(shell(.1), .5-y)
         v = np.maximum(ell(p, (0, .5, .85), (.62, .07, .62)), -z+.3)
         out.append((np.minimum(b, v), HAT))
-    if var == "shades" or c["glasses"]:
-        dark = var == "shades"
+    if "shades" in var or c["glasses"]:
+        dark = "shades" in var
         fz = .92
         disk = np.maximum(np.sqrt((ax-ex)**2+((y-.05)*1.15)**2)-.235, np.abs(z-fz)-.022)
         if not dark:
@@ -194,7 +202,8 @@ def dither(rgb, levels=13, amt=1.0):
     return np.clip(np.round(rgb*(levels-1) + b*amt)/(levels-1), 0, 1)
 
 def render(args):
-    name, var = args
+    name, var = args; label = var
+    if name.startswith("double"): label, var = "base", DOUBLE[name]
     c = PEOPLE[name]; sd = (zlib.crc32(name.encode()) % 1000)/100
     u, v = np.meshgrid(np.linspace(-1.8, 1.8, W, dtype=F), np.linspace(1.78, -5.42, H, dtype=F))
     u, v = u.ravel(), v.ravel()
@@ -224,7 +233,7 @@ def render(args):
     def put(mask, rgb): col[mask] = np.array(rgb, F)/255
     sk = mat == SKIN
     put(sk, c["skin"]); put(mat == HAIR, c["hair"]); put(mat == CLOTH, c["cloth"]); put(mat == HAT, c["hatcol"]); put(mat == GLASS, (16, 16, 20))
-    if var == "hat": put(mat == HAT, (66, 62, 74))
+    if "hat" in var: put(mat == HAT, (66, 62, 74))
     gr = noise3(p, 14, sd)*.5 + noise3(p, 31, sd+4)*.5
     col[sk] *= (1 + .10*gr[sk] + .08*noise3(p, 3, sd)[sk])[:, None]
     my = -.52
@@ -233,41 +242,41 @@ def render(args):
     col[sk] *= (1-ring[sk, None]*np.array([.36, .44, .36], F))
     rd = np.exp(-(((ax-.45)/.2)**2+((y+.25)/.18)**2))
     col[sk] *= (1-rd[sk, None]*np.array([0, .13, .13], F))
-    m = .24*c["mouth"]*(1.65 if var == "teeth" else 1)
-    bend = .32*x*x if var == "teeth" else -.12*x*x
+    m = .24*c["mouth"]*(1.65 if "teeth" in var else 1)
+    bend = .32*x*x if "teeth" in var else -.12*x*x
     yy = y-my-bend
     lips = sk & (z > .3) & ((x/(m*1.08))**2+(yy/.1)**2 < 1)
     col[lips] *= np.array([.82, .66, .66], F)
     slit = sk & (z > .3) & (np.abs(yy+.005) < .013) & (ax < m*1.02)
-    if var == "teeth":
+    if "teeth" in var:
         mo = sk & (z > .2) & ((x/(m*1.05))**2+(yy/.088)**2 < 1)
         tooth = np.abs(np.sin(x*62+np.sign(yy)*.8)) > .3
         put(mo, (40, 14, 14)); put(mo & tooth & (np.abs(yy) > .008), (214, 204, 168))
-    elif var == "true":
+    elif "true" in var:
         put(sk & (((x/.27)**2+((y+.86)/.46)**2) < 1.05) & (z < .62), (14, 4, 6))
     else: put(slit, (44, 20, 20))
     br = sk & (z > .3) & (np.abs(y-.33-.10*np.cos((ax-.3)*5)+.06) < .032) & (ax > .13) & (ax < .52)
-    if var != "true": col[br] = col[br]*.35+np.array(c["hair"], F)/255*.5
+    if "true" not in var: col[br] = col[br]*.35+np.array(c["hair"], F)/255*.5
     if c["style"] == "bald" or True:
         st = sk & (y < -.3) & (y > -1.0) & (c["build"] > .95)
         col[st] *= (1-.12*(gr[st, None] > 0))
-    if var in ("peel", "true"):
+    if ("peel" in var or "true" in var):
         k = noise3(p, 4.6, sd+1)+.35*noise3(p, 12, sd)
         a = sk & (y > -2) & (k > .56); b = sk & (y > -2) & (k > .46) & ~a
         put(a, (132, 46, 40)); col[a] *= (1+.35*gr[a, None]); put(b, (226, 204, 176))
-    if var == "true": col[sk] = col[sk]*np.array([.72, .72, .7], F)
+    if "true" in var: col[sk] = col[sk]*np.array([.72, .72, .7], F)
     ey = mat == EYE
     if ey.any():
         w_ = c["w"]; ex = .3*w_
         xs = x+.045*np.sin(y*1.6+sd); side = np.sign(xs)
-        gx = (.045 if var == "eyes" else 0)*side
+        gx = (.045 if "eyes" in var else 0)*side
         r = np.sqrt((np.abs(xs)-ex+gx*side)**2+(y-.055)**2)/c["eye"]
-        if var == "true":
+        if "true" in var:
             put(ey, (6, 4, 6)); put(ey & (r < .02), (250, 240, 220))
         else:
             put(ey, (206, 200, 186));
             col[ey] *= (1-.25*np.clip(r[ey]/.16, 0, 1)**3)[:, None]
-            if var == "eyes":
+            if "eyes" in var:
                 put(ey & (r < .112), (12, 8, 10)); put(ey & (r > .112) & (r < .124), (150, 40, 34))
             else:
                 put(ey & (r < .074), c["iris"]); put(ey & (r > .062) & (r < .074), (30, 34, 36)); put(ey & (r < .03), (8, 8, 10))
@@ -281,7 +290,7 @@ def render(args):
     col[cl] *= (1+.1*np.sin(x[cl]*70)*np.sin(y[cl]*70)+.1*gr[cl])[:, None]
     ha = mat == HAIR
     col[ha] *= (1+.35*np.sin(x[ha]*38+3*np.sin(y[ha]*5)))[:, None]
-    hb = (mat == HAT) & (c["hat"] == "wide") & (var != "hat") & (y > .68) & (y < .86) & (np.abs(x) < .95)
+    hb = (mat == HAT) & (c["hat"] == "wide") & ("hat" not in var) & (y > .68) & (y < .86) & (np.abs(x) < .95)
     col[hb] *= .35
     # Licht: Neonroehre oben, kaltes Streulicht, Kantenlicht vom Fernseher
     def lam(L): L = np.array(L, F); L = L/np.linalg.norm(L); return np.clip(n[0]*L[0]+n[1]*L[1]+n[2]*L[2], 0, 1)
@@ -290,14 +299,14 @@ def render(args):
     light = key[:, None]*np.array([1.12, 1.06, .9], F) + fill[:, None]*np.array([.12, .19, .2], F) \
         + rim[:, None]*np.array([.22, .38, .46], F) + under[:, None]*np.array([.1, .05, .04], F) + .07
     # Schatten der Hutkrempe
-    if c["hat"] == "wide" and var not in ("hat", "patchy"):
+    if c["hat"] == "wide" and "hat" not in var and "patchy" not in var:
         sh = (mat != HAT) & (y > -.15) & (y < .75); light[sh] *= .5
     # AO
     ao = np.ones(hi.size, F)
     for k in (.08, .2):
         q = [p[i]+n[i]*k for i in range(3)]; ao *= np.clip(.35+.65*dist(q, c, var, sd)/k, .25, 1)
     rgb = col*light*ao[:, None]
-    if var == "true": rgb[ey & (col[:, 0] > .9)] = (1, .95, .8)
+    if "true" in var: rgb[ey & (col[:, 0] > .9)] = (1, .95, .8)
     elif ey.any(): rgb[ey] = np.maximum(rgb[ey], col[ey]*.5)
     if (mat == GLASS).any():
         g = (mat == GLASS); rgb[g] += (np.abs(x[g]*.6+y[g]-.1 - .25*np.sign(x[g])) < .03)[:, None]*np.array([.25, .34, .36], F)
@@ -312,12 +321,13 @@ def render(args):
     pad[0] = 0; pad[:, 0] = 0; pad[:, -1] = 0
     out = np.zeros((H, W, 4), F); out[..., :3] = img*al[..., None] + .03*(1-al[..., None]); out[..., 3] = np.maximum(al, pad)
     os.makedirs(OUT, exist_ok=True)
-    Image.fromarray((out*255).astype(np.uint8), "RGBA").save(os.path.join(OUT, f"{name}_{var}.png"))
+    Image.fromarray((out*255).astype(np.uint8), "RGBA").save(os.path.join(OUT, f"{name}_{label}.png"))
     return name, var
 
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if a in PEOPLE] or list(PEOPLE)
-    jobs = [(n, v) for n in names for v in VARIANTS if not (n == "sprecherin" and v not in ("base", "eyes", "teeth", "true"))]
+    jobs = [(n, v) for n in names for v in VARIANTS if not (n == "sprecherin" and v not in ("base", "eyes", "teeth", "true"))
+            and not (n.startswith("double") and v != "base") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true"))]
     with Pool(max(1, (os.cpu_count() or 4)-2)) as pool:
         for i, r in enumerate(pool.imap_unordered(render, jobs)): pass
     print(len(jobs), "Bilder ->", os.path.abspath(OUT))

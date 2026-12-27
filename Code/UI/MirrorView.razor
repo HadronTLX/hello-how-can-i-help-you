@@ -1,0 +1,33 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+@* Spiegel im Schlafzimmer: zeigt den Kassierer dort, wo sein Spiegelbild wäre. Später gehorcht es nicht mehr ganz. *@
+<root>
+	<div class="room"></div>
+	<div class="me" style="background-image: url( textures/people/player_@(look).png ); left: @(x)%; width: @(WidthPercent)%; top: @(TopPercent)%; height: @(HeightPercent)%;"></div>
+	<div class="glass"></div>
+</root>
+@code
+{
+	/// <summary>Größe des Spiegels in Welteinheiten.</summary>
+	[Property] public Vector2 MirrorSize { get; set; } = new( 30, 48 );
+	string look = "base"; float x = 0, lag = 0; TimeUntil wrongUntil; TimeSince sinceWrong;
+
+	// Auf der Spiegelebene erscheint man immer halb so groß; Karte 39,5 x 79, Augen bei 24 % von oben
+	float WidthPercent => 19.75f / MirrorSize.x * 100;
+	float HeightPercent => 39.5f / MirrorSize.y * 100;
+	float TopPercent => (WorldPosition.z + MirrorSize.y / 2 - (64 + 39.5f * .24f)) / MirrorSize.y * 100;
+
+	protected override void OnUpdate()
+	{
+		var g = ShopGame.Current; var cam = Scene.Camera; if ( g is null || !cam.IsValid() ) return;
+		var side = (cam.WorldPosition - WorldPosition).Dot( WorldRotation.Left );
+		var visits = g.Run?.VisitCount ?? 0;
+		// das Spiegelbild hinkt hinterher, je öfter er da war
+		lag = MathX.Lerp( lag, side, visits < 2 ? 1 : MathX.Clamp( Time.Delta * (9f / visits), 0, 1 ) );
+		x = 50 + (lag / MirrorSize.x) * 100 - WidthPercent / 2;
+		if ( visits >= 2 && wrongUntil && sinceWrong > 9 && g.Walking && g.Player.Aim == "mirror" && Game.Random.Float() < Time.Delta * .12f * visits ) { wrongUntil = .16f + visits * .05f; sinceWrong = 0; }
+		look = !wrongUntil ? (visits >= 4 ? "true" : "teeth") : g.Run is { Wounded: true } ? "peel" : visits >= 5 ? "eyes" : "base";
+	}
+	protected override int BuildHash() => HashCode.Combine( look, (int)(x * 10) );
+}

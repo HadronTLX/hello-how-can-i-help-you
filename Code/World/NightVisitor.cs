@@ -1,0 +1,130 @@
+/// <summary>
+/// Der Doppelgänger vor der Glastür. Klopft, redet, versucht die Tür. Ob sie hält, entscheidet Run.ResolveVisit.
+/// </summary>
+[Title( "Night Visitor" ), Category( "Laden" ), Icon( "person_off" )]
+public sealed class NightVisitor : Component
+{
+	public enum Step { None, Knocking, Talking, Choosing, Trying, Outcome, Inside }
+	[Property] public PngSprite Sprite { get; set; }
+	[Property] public ShopDoor Door { get; set; }
+	/// <summary>Licht vor der Tür: Lampe des Wachmanns oder Blaulicht der Agentur.</summary>
+	[Property] public PointLight Alarm { get; set; }
+	[Property] public Vector3 Place { get; set; } = new( 205, 88, 40.5f );
+
+	public Step State { get; private set; }
+	public List<DoubleTopic> Topics { get; private set; } = new();
+	public int TopicsLeft { get; private set; }
+	public bool Active_ => State != Step.None;
+
+	ShopGame G => ShopGame.Current;
+	Run R => G.Run;
+	readonly Queue<string> lines = new(); TimeSince since, knock; VisitOutcome outcome; bool closing; float retreat; Vector3 pos;
+	SoundHandle breath;
+
+	public void Begin()
+	{
+		Sprite.Image = $"textures/people/double{R.DoubleStage}_base.png"; Topics = R.Script.Topics.ToList(); TopicsLeft = Run.MaxTopics;
+		lines.Clear(); closing = false; retreat = 0; pos = Place; Go( Step.Knocking ); knock = 100; Alarm.Enabled = false; Door.SetOpen( false );
+	}
+	public void End() { State = Step.None; Sprite.Enabled = false; if ( Alarm.IsValid() ) Alarm.Enabled = false; breath?.Stop( 1 ); breath = null; if ( Door.IsValid() ) { Door.Shake = 0; Door.SetOpen( false ); } }
+	void Go( Step s ) { State = s; since = 0; }
+
+	/// <summary>An die Tür getreten: Er fängt an zu reden.</summary>
+	public void Face()
+	{
+		if ( State != Step.Knocking ) return;
+		foreach ( var l in R.DoubleOpening() ) lines.Enqueue( l );
+		breath = Sfx.Play( "breath", .5f ); Go( Step.Talking ); Next();
+	}
+
+	/// <summary>Nächster Satz.</summary>
+	public void Next()
+	{
+		if ( State == Step.Outcome ) { if ( since > 1.5f ) Finish(); return; }
+		if ( State != Step.Talking ) return;
+		if ( lines.Count > 0 ) { G.Say( R.DoubleStage < 3 ? "???" : "Sie", lines.Dequeue() ); return; }
+		if ( closing ) { Try(); return; }
+		if ( TopicsLeft <= 0 || Topics.Count == 0 ) { Close(); return; }
+		G.Say( "", "", "Er wartet. Sein Atem beschlägt das Glas nicht." ); Go( Step.Choosing );
+	}
+
+	public void Choose( int i )
+	{
+		if ( State != Step.Choosing || i < 0 || i >= Topics.Count ) return;
+		var t = Topics[i]; Topics.RemoveAt( i ); TopicsLeft--; foreach ( var l in R.AskDouble( t ) ) lines.Enqueue( l );
+		Go( Step.Talking ); Next();
+	}
+
+	/// <summary>Nichts mehr sagen. Er kommt trotzdem.</summary>
+	public void Silence() { if ( State == Step.Choosing ) Close(); }
+
+	void Close() { closing = true; lines.Enqueue( R.Script.Closing ); Go( Step.Talking ); Next(); }
+
+	void Try()
+	{
+		var tier = Math.Max( 0, Array.IndexOf( Run.Protection, R.Tonight ) ); outcome = R.ResolveVisit(); Go( Step.Trying );
+		G.Say( "", "", "Die Klinke bewegt sich." ); Sfx.Play( "rattle", outcome == VisitOutcome.Mock ? .3f : .9f ); level = tier;
+	}
+	int level;
+
+	void Reveal()
+	{
+		if ( outcome is VisitOutcome.Breach or VisitOutcome.Fatal )
+		{
+			G.Say( "", "", DoubleTalk.Breach[level] ); Door.Shake = 0; Door.SetOpen( true ); Sfx.Play( "stinger", .9f ); Go( Step.Inside ); return;
+		}
+		if ( outcome == VisitOutcome.Mock ) G.Say( "???", DoubleTalk.IntroMock[level] );
+		else
+		{
+			G.Say( "", "", DoubleTalk.Held[level] );
+			if ( level == 3 ) Sfx.Play( "siren", .7f ); if ( level == 2 ) Sfx.Play( "knock", .8f );
+			Alarm.Enabled = level >= 2;
+		}
+		Go( Step.Outcome );
+	}
+
+	void Finish()
+	{
+		var text = outcome switch
+		{
+			VisitOutcome.Mock => "Als Sie wieder hinsehen, ist die Straße leer. An der Scheibe ist ein Handabdruck. Er hat Ihre Größe.",
+			VisitOutcome.Held => R.Ending == Ending.Survived ? "Motoren. Stiefel. Eine Stimme durch ein Megafon. Es ist hell." : "Die Straße ist leer. Sie schlafen nicht mehr ein.",
+			VisitOutcome.Breach => DoubleTalk.Wound,
+			_ => DoubleTalk.Death,
+		};
+		End(); G.EndVisit( text );
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( State == Step.None || !Sprite.IsValid() || G?.Run is null ) { if ( Sprite.IsValid() ) Sprite.Enabled = false; return; }
+		var stage = R.DoubleStage; var t = Time.Now;
+		switch ( State )
+		{
+			case Step.Knocking:
+				if ( knock > 6 ) { knock = 0; Sfx.Play( "glassknock", .8f, .85f ); }
+				if ( since > 60 ) Face();   // er wartet nicht ewig
+				break;
+			case Step.Talking when since > 14 && G.SpeechDone: since = 0; Next(); break;
+			case Step.Trying: Door.Shake = outcome == VisitOutcome.Mock ? .15f : 1; if ( since > 2.6f ) { Door.Shake = 0; Reveal(); } break;
+			case Step.Outcome:
+				if ( outcome == VisitOutcome.Held ) retreat = MathX.Clamp( since * .5f, 0, 1 );
+				if ( since > 13 ) Finish();
+				break;
+			case Step.Inside:
+				var cam = G.Camera.WorldPosition; var k = MathX.Clamp( (since - .7f) / 1.1f, 0, 1 );
+				var front = cam + (Place - cam).WithZ( 0 ).Normal * 21; pos = Vector3.Lerp( Place, front.WithZ( cam.z - 20 ), k * k );
+				if ( since > 2.6f ) Finish();
+				if ( State == Step.None ) return;
+				break;
+		}
+		// er steht zu still, dann zuckt er; je ähnlicher, desto schlimmer
+		var twitch = MathF.Sin( t * 1.7f ) * MathF.Sin( t * .31f ) > .92f ? 1 : 0;
+		var p = pos + new Vector3( retreat * 90, retreat * 70, 0 ) + new Vector3( 0, twitch * Game.Random.Float( -1, 1 ), twitch * Game.Random.Float( -.6f, .6f ) );
+		var eye = G.Camera.WorldPosition; var yaw = Rotation.LookAt( (p - eye).WithZ( 0 ) ).Yaw();
+		Sprite.GameObject.WorldPosition = p;
+		Sprite.GameObject.WorldRotation = Rotation.FromYaw( yaw ) * Rotation.FromRoll( MathF.Sin( t * .4f ) * (2 + stage * 1.6f) + twitch * 9 );
+		var l = State == Step.Knocking ? .42f : .62f; Sprite.Tint = new Color( l, l, l * 1.05f ) * (1 - retreat * .7f); Sprite.Enabled = retreat < 1;
+		if ( Alarm.Enabled ) Alarm.LightColor = level == 3 ? (MathF.Sin( t * 11 ) > 0 ? new Color( .1f, .2f, 1 ) : new Color( 1, .05f, .05f )) * 5 : new Color( 1, .9f, .6f ) * (3 + MathF.Sin( t * 23 ));
+	}
+}
