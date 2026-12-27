@@ -9,6 +9,7 @@ public static class Online
 	public static readonly Offer[] Offers =
 	{
 		new( "suppe", "Dosensuppe, drei Stück", "Für die Küche. Eine Dose am Abend: Energie +1.", 490, false ),
+		new( "futter", "Katzenfutter, vier Dosen", "Für Gisela. Sie frisst eine am Tag.", 590, false ),
 		new( "tropfen", "Beruhigungstropfen", "Nerven +3. Schmecken nach Pfefferminz und Aufgeben.", 790, false ),
 		new( "puzzle", "Puzzle, 1000 Teile Himmel", "Nerven +2. Ein Teil fehlt immer.", 590, false ),
 		new( "pflanze", "Zimmerpflanze", "Nerven +2. Endlich etwas, das langsam stirbt.", 990, true ),
@@ -34,36 +35,42 @@ public static class Online
 /// </summary>
 public static class Mirror
 {
+	/// <summary>Der erste Blick, bevor man näher herangeht. Index = Schuld, 0 bis 5.</summary>
+	public static readonly string[] Glance =
+	{
+		"Du erkennst dich. Braune Haare, grüner Kittel, müde Augen. Merk dir das.", "Du erkennst dich. Einen Augenblick zu spät.", "Du erkennst dich fast.", "Du erkennst jemanden. Du kommst nicht auf den Namen.", "Du erkennst ihn. Er erkennt dich zuerst.", "Du erkennst nichts mehr. Es lächelt trotzdem.",
+	};
+	public const string Hurt = "Du erkennst dich an dem Riss in der Wange. Gestern hättest du dich noch ohne ihn erkannt.";
 	/// <summary>{0} = Name.</summary>
 	public static readonly string[] Innocent =
 	{
-		"{0} hat Ihren Laden heute zu Fuß betreten. Sie waschen sich die Hände. Sie waschen sich noch einmal die Hände.", "'{0}', sagen Sie in den Spiegel. Der Mund im Spiegel sagt: 'Welcher davon war das?'",
-		"{0} hat Ihnen in die Augen gesehen, als der Knopf klickte. Jetzt sehen Sie selbst hinein. Man hält es nicht lange aus.", "Sie hätten bei {0} nachsehen können. Sie haben einen Augenblick lang gedacht: Lieber sicher als richtig.",
+		"Du erkennst diesen Blick. {0} hat dich so angesehen, als es noch wie ein Scherz klang.", "Du erkennst den Mund, der '{0}' gemeldet hat. Er war so ruhig dabei.",
+		"Du erkennst, was {0} zuletzt gesehen hat. Das hier. Genau dieses Gesicht, unter genau dieser Lampe.", "Du erkennst den Augenblick wieder. {0} stand ganz still, und du hättest nachsehen können. Er war lang genug.",
 	};
 	public static readonly string[] Knowing =
 	{
-		"Sie wussten, was {0} war. Sie haben das Wechselgeld gezählt. Es war sehr viel Wechselgeld.", "{0} hat sich zweimal bedankt. Irgendwo in der Stadt macht heute Nacht jemand die Tür auf. Der Schein in Ihrer Tasche ist noch feucht.",
+		"Du erkennst jetzt jeden von ihnen. {0} war einer, und du wusstest es. Du hast das Wechselgeld gezählt.", "Du erkennst den Hunger wieder. {0} hatte ihn auch. Er steht dir gut. Der Schein in deiner Tasche ist noch feucht.",
 	};
-	public const string Confessed = "'Ich hab's gesehen', haben Sie zu Larry gesagt. Er hat genickt, als hätten Sie einen Witz gemacht. Er hat Ihnen sogar den Kakao umgerührt.";
-	public const string Lied = "'Nicht gesehen', haben Sie zu Larry gesagt. Sie üben den Satz noch einmal. Er kommt ganz leicht. Er klingt schon fast wie von jemand anderem.";
-	public const string Blind = "Larry hat gefragt, und Sie wussten es wirklich nicht. Sie gehen den Tag noch einmal durch. Jedes Gesicht. Bei keinem sind Sie sicher.";
-	public const string ColdDoor = "Larry stand heute vor der Tür und hat gefroren. Es war Larry. Sie haben ihn durch die Scheibe frieren sehen.";
-	public const string NoVet = "Eine Katze kostet so viel wie eine Nacht Schutz. Sie haben gerechnet. Sie rechnen sehr schnell.";
-	public const string Called = "Er hat 'Danke' gesagt. Nicht 'Hilfe', nicht 'Warte'. Sie halten sich am Waschbecken fest. Es riecht nach Kakao.";
-	public const string Stayed = "Sie haben heute einmal Nein gesagt, und es war das Richtige. Das Gesicht im Spiegel ist müde. Es ist Ihres.";
-	public const string LarryGone = "Er war es noch, vorgestern. Er hat geklopft. Dann hat jemand anders geklopft, mit seinen Knöcheln.";
-	public static readonly string[] Clean = { "Heute haben Sie niemandem geschadet. Sie suchen im Spiegel nach dem Haken. Da ist nur ein Gesicht.", "Ein müder Mensch, Zahnpasta am Kinn. Mehr zeigt der Spiegel heute nicht." };
+	public const string Confessed = "Du erkennst den, der 'Ich hab's gesehen' gesagt hat. Larry hat ihm geglaubt, dass es dafür einen Grund gibt. Such ihn. Er wartet.";
+	public const string Lied = "Du erkennst eine Lüge, wenn du sie siehst. Sie hat deine Augen. 'Nicht gesehen', übt sie. 'Nicht gesehen.'";
+	public const string Blind = "Du erkennst niemanden mehr sicher. Du gehst den Tag noch einmal durch, Gesicht für Gesicht. Bei deinem bleibst du hängen.";
+	public const string ColdDoor = "Du erkennst das Zittern. Larry hat so gezittert, draußen, hinter der Scheibe. Du hattest es warm.";
+	public const string NoVet = "Du erkennst, wie schnell du rechnest. Eine Katze, eine Nacht Schutz. Es hat keine zwei Sekunden gedauert.";
+	public const string Called = "Du erkennst deine Hand. Sie hat den Knopf gedrückt. Er hat 'Danke' gesagt. Halt dich ruhig am Waschbecken fest. Es riecht nach Kakao.";
+	public const string Stayed = "Du erkennst dich. Zum ersten Mal seit Langem sofort. Du hast heute Nein gesagt, und es war das Richtige.";
+	public const string LarryGone = "Du erkennst es jetzt erst. Vorgestern war er es noch. Er hat geklopft. Dann hat jemand anders geklopft, mit seinen Knöcheln.";
+	public static readonly string[] Clean = { "Du erkennst einen müden Menschen mit Zahnpasta am Kinn. Mehr ist da heute nicht. Such nicht weiter.", "Du erkennst dich und wartest auf den Haken. Es kommt keiner. Heute hast du niemandem geschadet." };
 	/// <summary>Das Leben davor, der Reihe nach.</summary>
 	public static readonly string[] Memories =
 	{
-		"Früher hatten Sie statt der Kasse ein Headset. 'Hallo, wie kann ich Ihnen helfen?' Zweihundertmal am Tag. Sie sagen es heute noch im Schlaf.", "Ihre Mutter hat sonntags immer denselben Film gesehen. Sie hat jedes Mal geweint, an derselben Stelle. Sie haben nie gefragt, warum.",
-		"In Ihrer alten Wohnung hörte man abends jemanden Klavier üben. Jahrelang. Als es aufhörte, haben Sie es erst nach Wochen bemerkt.", "Jemand hat Sie einmal geliebt. 'Du hörst allen zu, nur mir nicht', hat sie gesagt. Sie haben geantwortet: 'Wie kann ich dir helfen?'",
-		"Ein Anrufer hat einmal elf Minuten lang nur geatmet. Nach Vorschrift darf man nach zehn auflegen.", "Er rief noch einmal an. Sie haben die Nummer erkannt. Sie haben ihn weitergeleitet, dorthin, wo niemand abnimmt.",
-		"Dann wurde die Abteilung geschlossen. Zuhören können jetzt Maschinen. Zum Abschied bekam jeder einen Aktenkoffer mit Logo.", "Sie sind in den erstbesten Zug gestiegen. So wie der Mann im Film. Nur dass keiner neben dem Waggon herlief.",
-		"Am Bahnhof hing ein Zettel: 'Kassierer gesucht. Wohnung vorhanden. Gut zuhören können.' Es war kein Name dabei. Es hat auch keiner nach Ihrem gefragt.", "Sie versuchen, sich an Ihren Namen zu erinnern. Auf dem Kittel steht: KASSE.",
+		"Du erkennst den Satz auf deinen Lippen. 'Hallo, wie kann ich Ihnen helfen?' Früher hattest du dabei ein Headset auf. Zweihundertmal am Tag.", "Du erkennst deine Mutter um die Augen herum. Sonntags sah sie immer denselben Film. Sie hat jedes Mal geweint, an derselben Stelle. Du hast nie gefragt, warum.",
+		"Du erkennst eine Melodie. In der alten Wohnung hat abends jemand Klavier geübt, jahrelang. Als es aufhörte, hast du es erst nach Wochen bemerkt.", "Du erkennst den Mund, der gesagt hat: 'Wie kann ich dir helfen?' Sie hatte gerade gesagt: 'Du hörst allen zu, nur mir nicht.'",
+		"Du erkennst dieses Atmen. Ein Anrufer hat einmal elf Minuten lang nur geatmet. Nach Vorschrift darf man nach zehn auflegen.", "Du erkennst die Nummer. Er rief noch einmal an, und du hast ihn weitergeleitet, dorthin, wo niemand abnimmt.",
+		"Du erkennst den Aktenkoffer. Den bekam jeder zum Abschied, mit Logo. Zuhören können jetzt Maschinen.", "Du erkennst den Mann am Zugfenster. So bist du hier angekommen. Nur dass keiner neben dem Waggon herlief.",
+		"Du erkennst den Zettel vom Bahnhof wieder. 'Kassierer gesucht. Wohnung vorhanden. Gut zuhören können.' Es hat niemand nach deinem Namen gefragt.", "Du erkennst dich an dem, was auf dem Kittel steht. Da steht: KASSE.",
 	};
 	public static readonly string[] Broken =
 	{
-		"Der im Spiegel sieht besser aus als Sie. Ausgeschlafen. Als hätte er schon gewonnen.", "'Du musst das nicht mehr machen', sagt Ihr Mund. Sie haben nichts gesagt.", "Er legt die Hand an die Scheibe. Sie ist warm. Von der anderen Seite.",
+		"Du erkennst, dass er besser aussieht als du. Ausgeschlafen. Als hätte er schon gewonnen.", "Du erkennst deine Stimme. 'Du musst das nicht mehr machen', sagt sie. Du hast nichts gesagt.", "Du erkennst die Hand an der Scheibe. Sie ist warm. Von der anderen Seite.",
 	};
 }

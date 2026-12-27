@@ -4,6 +4,7 @@ public sealed class ShopDoor : Component
 {
 	[Property] public float OpenAngle { get; set; } = -88;
 	[Property] public float Seconds { get; set; } = .55f;
+	[Property] public float Volume { get; set; } = .8f;
 	public bool IsOpen { get; private set; }
 	public float Amount { get; private set; }
 	/// <summary>0..1: jemand rüttelt daran.</summary>
@@ -17,7 +18,7 @@ public sealed class ShopDoor : Component
 	public void SetOpen( bool open )
 	{
 		if ( open == IsOpen ) return;
-		IsOpen = open; Sfx.Play( "door", .8f, open ? 1 : .86f );
+		IsOpen = open; Sfx.Play( "door", Volume, (open ? 1 : .86f) * (Seconds > 1 ? .55f : 1) );
 	}
 	protected override void OnUpdate()
 	{

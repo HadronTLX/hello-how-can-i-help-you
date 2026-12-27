@@ -19,6 +19,8 @@ public sealed class Visit
 	public Person Person; public Behaviour Behaviour; public bool Walker => Behaviour == Behaviour.Skinwalker;
 	public List<CartItem> Cart = new(); public string Look = "base", Line, Note;
 	/// <summary>Was man sieht, wenn man die Person draußen durch die Glastür beobachtet.</summary>
+	/// <summary>Giselas Meinung: 1 faucht, -1 mag.</summary>
+	public int Cat;
 	public string DoorNote = ""; public Sign? Sign;
 	public int Tip; public Outcome Outcome;
 	public Mood Mood; public bool Gift;
@@ -117,6 +119,9 @@ public sealed class Run
 	bool Chance( double p ) => rng.NextDouble() < p;
 
 	// ------------------------------------------------------------ Tag
+	/// <summary>Nur zum Ansehen: direkt vor eine bestimmte Nacht springen.</summary>
+	public void SkipTo( int day, bool cat ) { Day = shownDay = day; Briefed = true; Informed = day > 7; Bullets = 2; Money = 30000; if ( cat ) CatMovesIn(); }
+	public void ForceVisit() { VisitTonight = true; DreamTonight = false; CatTonight = false; Ending = Ending.None; }
 	public void StartDay()
 	{
 		Day++; shownDay = Day; DrinksToday = 0; Deliver();
@@ -132,12 +137,19 @@ public sealed class Run
 			var r = rng.NextDouble() + (v.Person.Chatty - .5) * .8 + (v.Walker ? 0 : TrustLevel( v.Person.Id ) * .14);
 			v.DoorNote = Pick( v.Walker && Chance( .5 ) ? People.WalkerDoorNotes : People.DoorNotes ); v.Mood = r < .3 ? Mood.Hurry : r < .68 ? Mood.Normal : Mood.Chatty;
 			v.Patience = (v.Mood switch { Mood.Hurry => 2, Mood.Normal => 4, _ => 5 }) + (v.Walker ? 0 : TrustLevel( v.Person.Id )) + (Owns( "schild" ) ? 1 : 0);
+			v.Cat = CatThinks( v.Walker ); if ( v.Cat > 0 && !v.Gift ) v.Note = Pick( Gisela.Hisses ); else if ( v.Cat < 0 && !v.Gift ) v.Note = Pick( Gisela.Likes );
 			v.Unmoved = v.Walker && Chance( .45 );   // manche Skinwalker spielen den Ärger nicht nach
-			if ( !v.Walker && v.Tip == 0 && Chance( .45 ) ) v.Tip = rng.Next( 5, 21 ) * 10;
+			if ( !v.Walker && v.Tip == 0 ) v.Tip = HumanTip( v.Person.Id );
 		}
 		troubles.Clear(); if ( Day >= 2 ) troubles.Add( 3 ); if ( Day >= 4 && Chance( .7 ) ) troubles.Add( 6 );
-		guiltToday = 0; deeds.Clear(); stayed = false; asking = false; if ( Late ) foreach ( var v in Today.Where( x => !x.Walker ) ) { if ( v.Mood == Mood.Hurry ) v.Mood = Mood.Normal; v.Patience += 2; if ( Chance( .7 ) ) v.Tip = rng.Next( 3, 10 ) * 100; }
+		guiltToday = 0; deeds.Clear(); stayed = false; asking = false; if ( Late ) foreach ( var v in Today.Where( x => !x.Walker ) ) { if ( v.Mood == Mood.Hurry ) v.Mood = Mood.Normal; v.Patience += 2; if ( Chance( .4 ) ) v.Tip += rng.Next( 2, 7 ) * 100; }
 		if ( Owns( "kamera" ) && Chance( .6 ) ) { var seen = Today.Where( x => x.Walker ).ToList(); if ( seen.Count > 0 ) { var n = Pick( seen ).Person; Rumors.Add( (Day, "Kamera", $"3:41 Uhr. {n.Name} steht vor der eigenen Haustür. Bis 5:20 Uhr.") ); } }
+	}
+	/// <summary>Trinkgeld von Menschen: Fremde geben Münzen, wer einen mag, gibt mehr. Und manchmal ist einfach jemand großzügig.</summary>
+	int HumanTip( string id )
+	{
+		if ( Chance( .05 ) ) return rng.Next( 6, 13 ) * 100;
+		return TrustLevel( id ) switch { 0 => Chance( .4 ) ? rng.Next( 5, 21 ) * 10 : 0, 1 => Chance( .5 ) ? rng.Next( 8, 26 ) * 10 : 0, 2 => Chance( .7 ) ? rng.Next( 15, 50 ) * 10 : 0, _ => Chance( .8 ) ? rng.Next( 3, 10 ) * 100 : 0 };
 	}
 	Visit Make( Person p ) => IsReplaced( p.Id ) ? MakeWalker( p ) : MakeHuman( p );
 
@@ -222,8 +234,8 @@ public sealed class Run
 		if ( sign.Sign == Sign.Erinnerung ) v.Line = Pick( Lore.Stolen.Where( x => x.Owner != p.Id ).ToList() ).Line;
 		if ( sign.Sign == Sign.Ahnungslos ) { v.Line = Lore.Losses[p.Id].Greeting; v.Note = null; v.Unmoved = false; }
 		v.Note = sign.Sign == Sign.Geruch ? People.SmellNote : Chance( .35 ) ? Pick( People.WalkerNotes ) : Chance( .3 ) ? Pick( People.HumanNotes ) : null;
-		// sie zahlen gut. Das ist das Problem.
-		v.Tip = Chance( .85 ) ? rng.Next( 3 + Day * 2, 7 + Day * 4 ) * 100 : 0;
+		// manche zahlen viel zu gut. Aber eben nicht alle: Sie haben auch das Knausern beobachtet.
+		v.Tip = rng.NextDouble() switch { < .4 => rng.Next( 4 + Day, 8 + Day * 3 ) * 100, < .74 => rng.Next( 5, 36 ) * 10, _ => 0 };
 		// mindestens eine Stelle hält der Lampe nicht stand
 		v.Flaws.Add( sign.Sign switch { Sign.Haare => Part.Hair, Sign.Zaehne => Part.Teeth, Sign.Haut => Part.Skin, Sign.Augen => Part.Eyes, _ => (Part)rng.Next( 4 ) } );
 		if ( v.Look is "hat" or "patchy" ) v.Flaws.Add( Part.Hair ); if ( v.Look == "teeth" ) v.Flaws.Add( Part.Teeth ); if ( v.Look == "peel" ) v.Flaws.Add( Part.Skin ); if ( v.Look is "eyes" or "shades" ) v.Flaws.Add( Part.Eyes );
@@ -237,11 +249,43 @@ public sealed class Run
 	bool Bother( Visit v, int n )
 	{
 		var was = v.Angry; v.Annoyance += n; if ( was || !v.Angry ) return false;
-		v.Tip = 0; if ( !v.Walker ) trust[v.Person.Id] = Math.Max( 0, trust.GetValueOrDefault( v.Person.Id ) - 1 ); return true;
+		v.Tip = 0; Feel( v, -2 ); return true;
+	}
+	/// <summary>Was man sich über jemanden notiert hat. Kann auch von einem Skinwalker stammen, also widersprüchlich sein.</summary>
+	public List<(int Day, string PersonId, string Text)> Impressions { get; } = new();
+	readonly Dictionary<string, int> felt = new();
+	/// <summary>Wie gut man sich zu verstehen glaubt. Das Notizbuch weiß nicht, wer an dem Tag vor einem stand.</summary>
+	public int Felt( string id ) => felt.GetValueOrDefault( id );
+	/// <summary>Reaktion auf die letzte Frage, zum Anzeigen.</summary>
+	public string Echo { get; private set; } = "";
+	void Feel( Visit v, int d )
+	{
+		var id = v.Person.Id; felt[id] = Math.Clamp( felt.GetValueOrDefault( id ) + d, -5, 12 );
+		if ( !v.Walker ) trust[id] = Math.Clamp( trust.GetValueOrDefault( id ) + d, -3, 12 );
+	}
+	void Note( Visit v, string text ) { Impressions.RemoveAll( x => x.PersonId == v.Person.Id && x.Text == text ); Impressions.Add( (Day, v.Person.Id, text) ); }
+	/// <summary>Kommt die Frage an? Gibt zurück, wie viel Geduld sie kostet.</summary>
+	int React( Visit v, Topic t )
+	{
+		var n = Natures.Of( v.Person.Id ); var loves = n.Loves == t; var hates = n.Hates == t; Echo = "";
+		if ( v.Walker )
+		{
+			// kennt den Geschmack der Person nicht: das Falsche gefällt, das Richtige lässt kalt
+			if ( hates || !loves && n.Temper == Temper.Quiet && Chance( .5 ) ) { if ( Chance( .6 ) ) { Echo = Pick( Natures.Pleased ); Feel( v, 1 ); Note( v, hates ? Natures.Liked( t ) : Natures.Talkative ); return 0; } }
+			if ( loves || Chance( .3 ) ) Echo = Pick( Natures.Blank ); return 1;
+		}
+		if ( loves ) { Echo = Pick( Natures.Warm ); Feel( v, 2 ); Note( v, Natures.Liked( t ) ); if ( !v.Angry ) v.Tip += rng.Next( 3, 12 ) * 10; return 0; }
+		if ( hates ) { Echo = Pick( Natures.Cold ); Feel( v, -2 ); Note( v, Natures.Disliked( t ) ); v.Tip /= 2; return 2; }
+		switch ( n.Temper )
+		{
+			case Temper.Talks: if ( v.Talked.Count <= 2 ) { Echo = Pick( Natures.Pleased ); Feel( v, 1 ); Note( v, Natures.Talkative ); } return 0;
+			case Temper.Quiet: Echo = Pick( Natures.Annoyed ); Feel( v, -1 ); Note( v, Natures.Bothered ); return 2;
+			default: return 1;
+		}
 	}
 	public bool CanAsk( Visit v ) => v.Outcome == Outcome.Open;
 	/// <summary>Nach einer Ware fragen. Kostet nur Geduld.</summary>
-	public bool Ask( Visit v, CartItem item ) { if ( item.Asked || !CanAsk( v ) ) return false; item.Asked = true; return Bother( v, 1 ); }
+	public bool Ask( Visit v, CartItem item ) { if ( item.Asked || !CanAsk( v ) ) return false; item.Asked = true; Echo = ""; if ( !v.Walker && Natures.Of( v.Person.Id ).Temper == Temper.Quiet && v.Cart.Count( x => x.Asked ) == 2 ) { Echo = Pick( Natures.Annoyed ); Feel( v, -1 ); Note( v, Natures.Bothered ); } return Bother( v, 1 ); }
 	public bool CanInspect( Visit v, Part p ) => Briefed && v.Outcome == Outcome.Open && !v.Checked.Contains( p ) && Energy >= InspectCost;
 	/// <summary>Ganz nah hinsehen. Kostet Energie und viel Geduld, lügt aber nie. Wahr = da stimmt etwas nicht.</summary>
 	public bool Inspect( Visit v, Part p, out bool angry )
@@ -261,8 +305,8 @@ public sealed class Run
 	{
 		angry = false; if ( !CanTalk( v, t ) ) return new();
 		v.Talked.Add( t ); var p = v.Person; var lines = new List<string>();
-		angry = Bother( v, v.Mood == Mood.Chatty && t is Topic.Self or Topic.World ? 0 : 1 );
-		if ( v.Mood == Mood.Hurry && t is Topic.Self or Topic.World && v.Mood == Mood.Hurry ) { lines.Add( Pick( People.Refuse ) ); return lines; }
+		if ( v.Mood == Mood.Hurry && t is Topic.Self or Topic.World && v.Mood == Mood.Hurry && Natures.Of( p.Id ).Loves != t ) { Echo = ""; angry = Bother( v, 1 ); lines.Add( Pick( People.Refuse ) ); return lines; }
+		angry = Bother( v, Math.Max( 0, React( v, t ) - (v.Mood == Mood.Chatty ? 1 : 0) ) );
 		switch ( t )
 		{
 			case Topic.Home:
@@ -285,7 +329,7 @@ public sealed class Run
 			default:
 				if ( v.Walker && Late ) { lines.AddRange( Pick( Lore.LateWalkerTalks ) ); break; }
 				if ( v.Walker ) { lines.AddRange( Pick( p.WalkerTalks.Length > 0 ? p.WalkerTalks : People.StrangerWalkerTalks ) ); break; }
-				var level = TrustLevel( p.Id ); trust[p.Id] = trust.GetValueOrDefault( p.Id ) + 1; if ( level >= 2 && !calmed ) { calmed = true; Nerve( 1 ); }
+				var level = TrustLevel( p.Id ); if ( level >= 2 && !calmed ) { calmed = true; Nerve( 1 ); }
 				if ( Late && told.Add( p.Id ) ) { var loss = Lore.Losses[p.Id]; lines.AddRange( loss.Story ); Facts.Add( (Day, p.Id, loss.Fact) ); break; }
 				if ( level >= 2 && Trust.All.TryGetValue( p.Id, out var close ) && secrets.Add( p.Id ) ) { lines.AddRange( close.Secret ); Facts.Add( (Day, p.Id, close.SecretFact) ); break; }
 				var stage = talkStage.GetValueOrDefault( p.Id ); var talk = p.Talks[Math.Min( stage, p.Talks.Length - 1 )];
@@ -295,14 +339,15 @@ public sealed class Run
 		return lines;
 	}
 	bool calmed;
+	string Tell( string[] templates, Person p ) => string.Format( Pick( templates ), p.Name, p.NameObj );
 	string Gossip( Visit v )
 	{
 		var later = Today.Where( x => x.Outcome == Outcome.Open && x != v && Today.IndexOf( x ) > Today.IndexOf( v ) ).ToList();
 		var evil = later.Where( x => x.Walker ).ToList(); var good = later.Where( x => !x.Walker ).ToList(); string rumor;
-		if ( v.Walker ) rumor = good.Count > 0 ? string.Format( Pick( People.RumorWalker ), Pick( good ).Person.Name ) : null;
-		else if ( evil.Count > 0 && Chance( .65 ) ) rumor = string.Format( Pick( People.RumorWalker ), Pick( evil ).Person.Name );
-		else if ( Gone.Count > 0 && Chance( .4 ) ) return string.Format( Pick( TalkText.Missing ), People.Get( Pick( Gone.ToList() ) ).Name );
-		else rumor = good.Count > 0 ? string.Format( Pick( People.RumorHuman ), Pick( good ).Person.Name ) : null;
+		if ( v.Walker ) rumor = good.Count > 0 ? Tell( People.RumorWalker, Pick( good ).Person ) : null;
+		else if ( evil.Count > 0 && Chance( .65 ) ) rumor = Tell( People.RumorWalker, Pick( evil ).Person );
+		else if ( Gone.Count > 0 && Chance( .4 ) ) return Tell( TalkText.Missing, People.Get( Pick( Gone.ToList() ) ) );
+		else rumor = good.Count > 0 ? Tell( People.RumorHuman, Pick( good ).Person ) : null;
 		if ( rumor is null ) return Pick( TalkText.Alone );
 		Rumors.Add( (Day, v.Person.Name, rumor) ); return rumor;
 	}
@@ -358,9 +403,10 @@ public sealed class Run
 		if ( ordered.Count > 0 )
 		{
 			Parcel = (Gone.Contains( "paketbotin" ) ? "Ein Fremder hat geliefert: " : IsReplaced( "paketbotin" ) ? "Aylin hat geliefert. Sie stand schon seit Stunden da: " : "Aylin hat geliefert: ") + string.Join( ", ", ordered.Select( x => Online.Get( x ).Name ) ) + ".";
-			foreach ( var id in ordered ) { if ( Online.Get( id ).Once ) owned.Add( id ); boughtCount[id] = Count( id ) + 1; boughtDay[id] = Day; if ( id == "suppe" ) Soups += 3; Nerve( id switch { "tropfen" => 3, "puzzle" or "pflanze" => 2, _ => 0 } ); }
+			foreach ( var id in ordered ) { if ( Online.Get( id ).Once ) owned.Add( id ); boughtCount[id] = Count( id ) + 1; boughtDay[id] = Day; if ( id == "suppe" ) Soups += 3; if ( id == "futter" ) CatFood += Gisela.TinsPerOrder; Nerve( id switch { "tropfen" => 3, "puzzle" or "pflanze" => 2, _ => 0 } ); }
 			ordered.Clear();
 		}
+		CatDay();
 		if ( Day > 1 ) { if ( Day > 3 ) Nerve( -1 ); if ( Owns( "radio" ) ) Nerve( 1 ); }
 	}
 
@@ -383,7 +429,7 @@ public sealed class Run
 		}
 		if ( !troubles.Remove( customersDone ) ) return null;
 		var l = new List<string> { "amt", "strom", "falschgeld", "kuehlung" };
-		if ( ColleagueInside && !CatDead ) l.Add( "gisela" ); if ( Day >= 3 ) { l.Add( "ueberfall" ); l.Add( "abgabe" ); } if ( !Gone.Contains( "monteur" ) ) l.Add( "rohr" ); if ( Loose > 0 ) l.Add( "anton" );
+		if ( ColleagueInside && !CatDead && !CatHere ) l.Add( "gisela" ); if ( Day >= 3 ) { l.Add( "ueberfall" ); l.Add( "abgabe" ); } if ( !Gone.Contains( "monteur" ) ) l.Add( "rohr" ); if ( Loose > 0 ) l.Add( "anton" );
 		l.RemoveAll( x => hadTrouble.Contains( x ) ); if ( l.Count == 0 ) return null;
 		var id = Day >= 3 && l.Contains( "gisela" ) ? "gisela" : Pick( l ); hadTrouble.Add( id ); int c;
 		switch ( id )
@@ -435,6 +481,37 @@ public sealed class Run
 	}
 	int tired, lastAsk = -9, vetDay = -9; bool knewIt, vetPaid, vetGreeted, mercy, catDiedTonight;
 	public bool CatDead { get; private set; }
+	/// <summary>Wohnt Gisela bei einem?</summary>
+	public bool CatHere { get; private set; }
+	/// <summary>Ohne Tierarzt: Sie liegt nur noch da.</summary>
+	public bool CatSick { get; private set; }
+	public int CatFood { get; private set; }
+	public bool CatHungry { get; private set; }
+	/// <summary>Ist sie bei einem gestorben? Dann steht der Karton unter dem Fenster.</summary>
+	public bool CatBuried { get; private set; }
+	bool catNew, petted, sawHerOff, tellLarry; string catNight = ""; int waited;
+	/// <summary>Erster Satz des Tages, wenn es um sie geht.</summary>
+	public string CatMorning { get; private set; } = "";
+	void CatMovesIn( bool sick = false ) { if ( CatDead ) return; if ( !CatHere ) CatFood = Gisela.StartFood; CatHere = true; CatSick = sick; }
+	/// <summary>Nachts die Tür aufgemacht.</summary>
+	public void LetCatIn() { CatMovesIn(); catNew = true; Nerve( 1 ); }
+	public bool CanPet => CatHere && !petted && !CatHungry;
+	/// <summary>Abends bei ihr sitzen. Wenn sie stirbt, ist das alles, was man tun kann.</summary>
+	public string PetCat()
+	{
+		if ( petted ) return ""; petted = true; if ( CatSick ) { sawHerOff = true; deeds.Add( Gisela.MirrorStay ); return Gisela.Stay; }
+		Nerve( 1 ); return Pick( Gisela.Pet );
+	}
+	/// <summary>Neuer Tag: fressen, warten, oder nicht mehr aufwachen.</summary>
+	void CatDay()
+	{
+		petted = false; CatMorning = catNight; catNight = ""; if ( !CatHere ) return;
+		CatHungry = CatFood <= 0; if ( CatFood > 0 ) CatFood--;
+		if ( !ColleagueHere && CatMorning.Length == 0 && waited < Gisela.Waiting.Length ) CatMorning = Gisela.Waiting[waited++];
+	}
+	void CatDies( string text ) { CatDead = CatBuried = true; CatHere = CatSick = false; catNight = text; tellLarry = !colleagueWalker && ColleagueHere; }
+	/// <summary>Was Gisela von jemandem an der Kasse hält: 1 faucht, -1 mag, 0 schläft. Sie irrt sich selten, aber sie irrt sich.</summary>
+	int CatThinks( bool walker ) => !CatHere || CatSick || CatHungry ? 0 : Chance( walker ? .36 : .05 ) ? 1 : !walker && Chance( .22 ) ? -1 : 0;
 	/// <summary>Hat man für ihn den Knopf gedrückt, oder ist man bei ihm geblieben?</summary>
 	public bool CalledForLarry { get; private set; }
 	public bool LarryStays { get; private set; }
@@ -453,7 +530,9 @@ public sealed class Run
 			Fed++; Threat += 6f; if ( v.FlawFound ) { Nerve( -1 ); Deed( string.Format( Pick( Mirror.Knowing ), v.Person.Name ), 1 ); }   // man wusste es
 			if ( ColleagueInside && Day >= 2 && Day - lastAsk >= 2 && Chance( .75 ) ) { asking = true; knewIt = v.FlawFound; }
 		}
-		else trust[v.Person.Id] = trust.GetValueOrDefault( v.Person.Id ) + 1;
+		Echo = ""; var n = Natures.Of( v.Person.Id ).Temper; var silent = v.Talked.Count == 0 && v.Checked.Count == 0 && v.Cart.Count( x => x.Asked ) <= 1;
+		if ( n == Temper.Quiet && silent && !v.Walker ) { Feel( v, 2 ); Note( v, Natures.Peace ); Echo = Pick( Natures.Quiet ); }
+		else if ( n == Temper.Talks && v.Talked.Count == 0 && !v.Walker ) Note( v, Natures.Ignored ); else if ( !v.Angry ) Feel( v, 1 );
 		if ( v.Gift ) Energy = Math.Min( MaxEnergy, Energy + GiftEnergy );
 	}
 
@@ -506,6 +585,7 @@ public sealed class Run
 
 	void ColleagueMorning()
 	{
+		CatAtDoor = !CatHere || CatSick || CatHungry || !ColleagueHere || Day < 2 ? "" : Chance( .25 ) ? Gisela.AtDoorUnsure : colleagueWalker ? Gisela.AtDoorWalker : Gisela.AtDoorHuman;
 		TestsLeft = MaxTests; whispered = false; ColleagueInside = Day == 1; ColleagueUnmasked = false; ColdNight = false;
 		// manchmal sieht man es ihm an, meistens nicht
 		colleagueLook = colleagueWalker && Chance( .55 ) ? Pick( new[] { "frown", "frown", "eyes", "teeth" } ) : "base";
@@ -513,12 +593,15 @@ public sealed class Run
 	public string ColleagueGreeting()
 	{
 		if ( stayedGreeting ) { stayedGreeting = false; return Colleague.AfterStay; }
+		if ( tellLarry ) { tellLarry = false; return Gisela.TellLarry; }
+		if ( catNew ) { catNew = false; return colleagueWalker ? Gisela.MorningWalker : Gisela.MorningHuman; }
 		if ( catDiedTonight ) { catDiedTonight = false; return colleagueWalker ? Colleague.CatDiedWalker : Colleague.CatDied; }
-		if ( vetDay == Day - 1 && !vetGreeted ) { vetGreeted = true; return vetPaid ? colleagueWalker ? Colleague.VetPaidWalker : Colleague.VetPaid : colleagueWalker ? Colleague.VetRefusedWalker : Colleague.VetRefused; }
+		if ( vetDay == Day - 1 && !vetGreeted ) { vetGreeted = true; if ( !colleagueWalker && !CatDead ) { CatMovesIn( !vetPaid ); return vetPaid ? Gisela.BroughtHealthy : Gisela.BroughtSick; } return vetPaid ? colleagueWalker ? Colleague.VetPaidWalker : Colleague.VetPaid : colleagueWalker ? Colleague.VetRefusedWalker : Colleague.VetRefused; }
 		if ( dreamMorning ) { dreamMorning = false; return Colleague.KnockAfterDream; }
 		if ( colleagueWalker && Chance( .6 ) ) return Pick( Colleague.KnockWalker );
 		if ( refused ) return Colleague.KnockAfterRefusal;
-		return Pick( Late ? Colleague.KnockLate : Chance( .7 ) ? Colleague.KnockEarly : Colleague.Knock );
+		var knock = Late ? Colleague.KnockLate : Chance( .7 ) ? Colleague.KnockEarly : Colleague.Knock;
+		return Pick( CatHere || CatDead ? knock.Where( x => !x.Contains( "Gisela" ) ).ToArray() : knock );   // sie wohnt nicht mehr bei ihm
 	}
 	readonly HashSet<int> tested = new();
 	public bool Tested( int i ) => tested.Contains( i );
@@ -527,6 +610,8 @@ public sealed class Run
 		if ( TestsLeft <= 0 || !tested.Add( i ) ) return null;
 		TestsLeft--; var t = Colleague.Tests[i];
 		if ( CatDead && !colleagueWalker && i is 0 or Colleague.CatTest && CatDead && !colleagueWalker ) return "Gisela ist tot. Das weißt du doch. ... Frag mich bitte was anderes.";
+		if ( CatSick && !colleagueWalker && i is 0 or Colleague.CatTest && CatSick && !colleagueWalker ) return Gisela.AskSick;
+		if ( CatHere && !CatSick && !colleagueWalker && i is 0 or Colleague.CatTest && CatHere && !CatSick && !colleagueWalker ) return i == 0 ? Gisela.AskHow : Gisela.AskNight;
 		if ( i == Colleague.CatTest && !colleagueWalker && catCame ) return Colleague.CatRan;
 		return Pick( colleagueWalker && Chance( .8 ) ? t.Walker : t.Human );   // er lernt schnell, eine Antwort kann stimmen
 	}
@@ -559,7 +644,7 @@ public sealed class Run
 		else if ( ColleagueInside && larryGrudge ) { stolen = Money / 4 / 10 * 10; larryGrudge = false; }   // Tierärzte wollen Bargeld
 		if ( stolen > 0 ) Pay( stolen );
 		// Gisela: Ohne Tierarzt schafft sie es nicht lange, mit Tierarzt nicht ewig
-		if ( !CatDead && (vetDay > 0 && !vetPaid && Day > vetDay || Day >= Agent.SecondDay - 1 && Chance( hadTrouble.Contains( "gisela" ) && vetPaid ? .3 : .55 )) ) { CatDead = catDiedTonight = true; }
+		if ( !CatDead && !CatHere && !colleagueWalker && (vetDay > 0 && !vetPaid && Day > vetDay || Day >= Agent.SecondDay - 1 && Chance( .5 )) ) { CatDead = catDiedTonight = true; }
 		if ( stayed ) stayedGreeting = true; if ( LarryStays ) return;
 		// ab hier kippt es: Larry ist in Gefahr, und die Albträume fangen an
 		if ( !Tipped && Day >= 2 && (Threat >= 28 || Loose >= 4 || Day >= 4) ) { Tipped = true; DreamTonight = true; if ( Chance( .35 ) ) Take(); }
@@ -608,12 +693,16 @@ public sealed class Run
 	public List<string> DoubleOpening()
 	{
 		var l = Script.Opening.ToList(); if ( VisitCount == 0 ) return l;
-		var innocent = Today.FirstOrDefault( x => !x.Walker && x.Outcome == Outcome.Reported )?.Person.Name;
-		var fed = Today.FirstOrDefault( x => x.Walker && x.Outcome == Outcome.Served )?.Person.Name;
+		var innocent = Today.FirstOrDefault( x => !x.Walker && x.Outcome == Outcome.Reported )?.Person.NameObj;
+		var fed = Today.FirstOrDefault( x => x.Walker && x.Outcome == Outcome.Served )?.Person.NameObj;
 		l.Add( innocent is not null && fed is not null ? string.Format( DoubleTalk.SawBoth, innocent, fed ) : innocent is not null ? string.Format( DoubleTalk.SawInnocent, innocent )
 			: fed is not null ? string.Format( DoubleTalk.SawFed, fed ) : DoubleTalk.SawPerfect );
+		if ( CatHere && !toldCat ) { toldCat = true; l.Add( Gisela.Him ); }
 		return l;
 	}
+	bool toldCat;
+	/// <summary>Was Gisela morgens an der Glastür sieht. Ganz sicher ist sie sich nicht immer.</summary>
+	public string CatAtDoor { get; private set; } = ""; public bool CatHissesAtLarry => CatAtDoor == Gisela.AtDoorWalker;
 
 	/// <summary>Eine Frage stellen. Er antwortet immer ehrlich und wird dabei stärker.</summary>
 	public List<string> AskDouble( DoubleTopic topic )
@@ -693,10 +782,11 @@ public sealed class Run
 	public string Sleep( Security s )
 	{
 		Energy = Math.Clamp( Energy / 2 + (Wounded ? 3 : 5) - tired - (Nerves <= 3 ? 1 : 0), 1, MaxEnergy ); tired = 0; Money = Math.Max( 0, Money - Price( s ) ); reserved = Protection[0]; agencyAngry = false; askedTonight = 0; if ( s.Strength == 46 ) GuardNights++;
+		if ( CatHere && CatSick ) CatDies( sawHerOff ? Gisela.GoneWarm : Gisela.GoneAlone ); else if ( CatHere && Day >= Agent.SecondDay - 1 && Chance( CatHungry ? .4 : .16 ) ) CatDies( Gisela.GoneOld );
 		if ( Threat >= 100 ) { Ending = Ending.Overrun; return "Sie rufen die Agentur an. Es klingelt. Es klingelt im Flur."; }
 		if ( HumansLeft <= 0 && Alive < 8 ) { Ending = Ending.Survived; return "Morgen macht der Laden nicht auf. Es gibt niemanden mehr, der es bemerken würde. Sie packen den Aktenkoffer."; }
 		if ( !Late && Loose * 4 > Alive * 3 ) { Ending = Ending.Overrun; return "Sie sehen aus dem Fenster. In jedem Haus steht jemand und winkt. Alle im selben Takt."; }
-		catCame = CatTonight = Day >= 2 && ColleagueHere && !CatDead && !LarryStays && !(vetDay > 0 && !vetPaid) && Chance( colleagueWalker ? .8 : .2 ); Tonight = s; VisitTonight = rng.NextDouble() < VisitChance; quietNights = VisitTonight ? 0 : quietNights + 1;
+		catCame = CatTonight = Day >= 2 && ColleagueHere && !CatDead && !CatHere && !LarryStays && !(vetDay > 0 && !vetPaid) && Chance( colleagueWalker ? .8 : .2 ); Tonight = s; VisitTonight = rng.NextDouble() < VisitChance; quietNights = VisitTonight ? 0 : quietNights + 1;
 		return DreamTonight ? "Sie schlafen sofort ein." : VisitCount == 0 ? "Sie schlafen schlecht. Dann klopft es." : VisitTonight ? "Es klopft. An der Glastür." : "Eine stille Nacht. Nur einmal geht jemand langsam am Fenster vorbei.";
 	}
 }

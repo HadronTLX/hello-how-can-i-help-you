@@ -55,3 +55,17 @@ t = T(8.); clack = np.zeros_like(t)
 for k in range(8):
     for o in (0, .17): u = np.maximum(t-k-o, 0); clack += (t > k+o)*(lp(r.normal(size=t.size), 1300)*np.exp(-u*38)*2+np.sin(2*np.pi*88*u)*np.exp(-u*30))
 save("train", clack+lp(r.normal(size=t.size), 260)*3.4, .5)
+
+# Nacht: Radio mit Zahlen, Summen aus dem Bad, defekte Röhre
+t = T(12.); band = lp(r.normal(size=t.size), 3200)-lp(r.normal(size=t.size), 700); num = np.zeros_like(t)
+for k in range(9): o = .8+k*1.2; u = t-o; f = (392, 330, 294, 392, 330, 294, 262, 247, 196)[k]; num += ((u > 0) & (u < .7))*np.sign(np.sin(2*np.pi*f*.42*u+1.8*np.sin(2*np.pi*5*u)))*np.sin(np.pi*np.clip(u/.7, 0, 1))
+save("radio", lp(num, 1100)*.9+band*.35*(1+.5*np.sin(2*np.pi*.4*t)), .4)
+t = T(12.); mel = np.zeros_like(t)
+for k, f in enumerate((262, 330, 294, 262, 247, 262, 220, 196, 220, 262, 247, 196)): u = t-k; mel += ((u > 0) & (u < 1))*(np.sin(2*np.pi*f*u*(1+.004*np.sin(2*np.pi*5*u)))+.35*np.sin(4*np.pi*f*u))*np.sin(np.pi*np.clip(u, 0, 1))**.7
+save("humsong", lp(mel+r.normal(size=t.size)*.05, 900), .4)
+t = T(6.); save("buzz", lp(np.sign(np.sin(2*np.pi*100*t))*(1+.6*np.sign(np.sin(2*np.pi*1.7*t+np.sin(9*t)))), 2600)*.6+np.sin(2*np.pi*50*t)*.5, .25)
+
+# Gisela
+t = T(3.2); save("purr", lp(r.normal(size=t.size), 420)*(.5+.5*np.sign(np.sin(2*np.pi*25*t)))*(.55+.45*np.sin(2*np.pi*.62*t))*np.minimum(1, np.minimum(t*3, (3.2-t)*3)), .4)
+t = T(1.5); save("hiss", (lp(r.normal(size=t.size), 9000)-lp(r.normal(size=t.size), 1800))*np.minimum(1, t*18)*np.exp(-np.maximum(t-.7, 0)*4.5), .45)
+t = T(.8); f = 520+260*np.sin(np.pi*np.clip(t/.62, 0, 1))-120*t; save("meow", lp(np.sign(np.sin(2*np.pi*np.cumsum(f)/R))*.5+np.sin(4*np.pi*np.cumsum(f)/R)*.4, 2100)*np.sin(np.pi*np.clip(t/.75, 0, 1))**.8, .3)

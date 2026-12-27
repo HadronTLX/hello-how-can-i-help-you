@@ -15,7 +15,7 @@ public sealed class OwnedProp : Component
 	protected override void OnUpdate()
 	{
 		var r = ShopGame.Current?.Run; if ( !Sprite.IsValid() ) return;
-		Sprite.Enabled = r is not null && Thing switch { "suppe" => r.Soups >= Number, "tropfen" => r.DropsHere, "puzzle" => r.Count( Thing ) > 0, _ => r.Owns( Thing ) };
+		Sprite.Enabled = r is not null && Thing switch { "suppe" => r.Soups >= Number, "futter" => r.CatHere && r.CatFood >= Number, "tropfen" => r.DropsHere, "puzzle" => r.Count( Thing ) > 0, _ => r.Owns( Thing ) };
 		if ( !Sprite.Enabled ) return;
 		var stage = Thing switch { "puzzle" => Math.Min( 3, r.Count( Thing ) - 1 ), "pflanze" => r.DaysOwned( Thing ) switch { < 2 => 0, < 4 => 1, _ => 2 }, _ => 0 };
 		Sprite.Image = $"textures/home/{Thing}{(stage > 0 ? stage : "")}.png";

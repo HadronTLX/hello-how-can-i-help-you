@@ -10,6 +10,7 @@
 			<label class="logo">HELLO, HOW CAN I HELP YOU</label>
 			<label class="sub">Jeder kauft ein. Nicht jeder ist jemand.</label>
 			<div class="btn big" onclick=@(() => G.NewGame())>Schicht beginnen</div>
+			@if ( G.Review ) { <div class="review-row"><label>Nur ansehen:</label>@foreach ( var d in new[] { 1, 3, 8 } ) { <div class="btn small" onclick=@(() => G.ReviewNight( d ))>@($"Nacht {d}")</div> }</div> }
 			<label class="fine">WASD: laufen · Maus: umsehen · E: benutzen · Tab: Notizbuch · Q: Koingstrong</label>
 			<label class="fine">An der Kasse: Ware anklicken: nachfragen · 1: abkassieren · 3: reden · Leertaste: weiter</label>
 		</div>
@@ -42,7 +43,7 @@
 	}
 	else
 	{
-		<div class="top">
+		<div class="top @(G.Mood.Awake ? "asleep" : "")">
 			<label class="day">@($"Tag {R.Day} / {R.ShownLast}")</label>
 			<label class="money">@Euro( R.Money )</label>
 			<div class="energy">
@@ -200,12 +201,14 @@
 		{
 			<div class="book">
 				<div class="col">
-					@if ( R.Day > 0 ) { <div class="entry @(R.ColleagueHere ? "" : "gone")"><label class="n">@(R.ColleagueHere ? "Larry · Kollege" : "Larry (tot)")</label>@foreach ( var f in Colleague.Facts ) { <label class="fact">@f</label> }@if ( R.CatDead ) { <label class="fact">Gisela ist tot.</label> }@if ( R.LarryStays ) { <label class="fact">@Colleague.AfterStayFact</label> }</div> }
+					@if ( R.Day > 0 ) { <div class="entry @(R.ColleagueHere ? "" : "gone")"><label class="n">@(R.ColleagueHere ? "Larry · Kollege" : "Larry (tot)")</label>@foreach ( var f in Colleague.Facts ) { <label class="fact">@f</label> }@if ( R.CatDead ) { <label class="fact">Gisela ist tot.</label> }@if ( R.CatHere ) { <label class="bond">@(R.CatSick ? "Gisela liegt bei mir. Sie ist sehr krank." : $"Gisela wohnt bei mir. Futter: noch {R.CatFood} Dosen.")</label> }@if ( R.LarryStays ) { <label class="fact">@Colleague.AfterStayFact</label> }</div> }
 					<label class="h">Bewohner</label>
 					@foreach ( var p in People.All.Where( x => R.History.Any( h => h.Visit.Person == x ) ) )
 					{
 						<div class="entry @(R.Gone.Contains( p.Id ) ? "gone" : "")">
-							<label class="n">@(p.Name + (R.Gone.Contains( p.Id ) ? (R.WasInnocent( p.Id ) ? " (abgeholt. Ein Mensch.)" : " (abgeholt)") : $" · {Trust.Names[R.TrustLevel( p.Id )]}"))</label>
+							<label class="n">@(p.Name + (R.Gone.Contains( p.Id ) ? (R.WasInnocent( p.Id ) ? " (abgeholt. Ein Mensch.)" : " (abgeholt)") : ""))</label>
+							@if ( !R.Gone.Contains( p.Id ) ) { <label class="bond">@Natures.Understanding( R.Felt( p.Id ) )</label> }
+							@foreach ( var x in R.Impressions.Where( x => x.PersonId == p.Id ).TakeLast( 4 ) ) { <label class="buy">@($"Tag {x.Day}: {x.Text}")</label> }
 							<label class="fine">@($"{p.About} Wohnt: {Town.Of( p.Id ).Address}.")</label>
 							@if ( R.WasInnocent( p.Id ) ) { <label class="fact">@($"Zurückgeblieben: {Town.Of( p.Id ).Left}")</label> }
 							@foreach ( var f in R.Facts.Where( x => x.PersonId == p.Id ) ) { <label class="fact">@f.Text</label> }
@@ -217,7 +220,7 @@
 					}
 				</div>
 				<div class="col">
-					@if ( R.Briefed ) { <label class="h">Der Zettel</label>@foreach ( var n in Agent.Note ) { <label class="buy">@n</label> } @if ( R.Informed ) { <label class="fact">@Agent.TrapNote</label> } }
+					@if ( R.Briefed ) { <label class="h">Der Zettel</label><div class="btn small" onclick=@(() => G.ReadLetter( true ))><label>Zettel ansehen</label></div>@foreach ( var n in Agent.Note ) { <label class="buy">@n</label> } @if ( R.Informed ) { <label class="fact">@Agent.TrapNote</label> } }
 					@if ( R.Nerves <= 3 ) { <div class="entry"><label class="n">Sie selbst</label><label class="fine">Kassiert. Wohnt oben. Blinzelt selten. Wurde lange nicht beim Namen genannt. Das hier haben Sie nicht geschrieben.</label></div> }
 					<label class="h">Anzeichen</label>
 					<div class="entry"><label class="n">Gewohnheit</label><label class="fine">Kopieren das Gesicht, nicht den Einkauf.</label></div>
@@ -262,8 +265,9 @@
 			</div>
 		}
 		@if ( G.InAftermath && G.RelicImage.Length > 0 ) { <div class="given"><div class="pic" style="background-image: url( @G.RelicImage )"></div></div> }
-		@if ( G.Stairs.Blind ) { <div class="blind"></div> }
-		@if ( G.NoteShown ) { <div class="given"><div class="pic" style="background-image: url( textures/world/note_gun.png )"></div></div> }
+		@if ( G.Stairs.Fade > 0 ) { <div class="blind" style="opacity: @(G.Stairs.Fade.ToString( "0.00", System.Globalization.CultureInfo.InvariantCulture ));"></div> }
+		@if ( G.NoteShown ) { <div class="letter" onclick=@(() => { if ( G.AgentHere ) G.NextAgent(); else G.ReadLetter( false ); })><div class="shot" style="background-image: url( @G.NoteImage ); transform: scale( @LetterZoom );"></div><div class="say">@if ( G.AgentHere && G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.AgentHere ) { <label>@(G.Speech.Length > 0 ? G.TypedSpeech : G.Narration)</label> }<label class="fine">@(G.AgentHere ? "Leertaste: weiter" : "Leertaste: weglegen")</label></div></div> }
+		@if ( G.Mood.Lid > .01f ) { <div class="lid top0" style="height: @(G.Mood.Lid * 52)%;"></div><div class="lid low0" style="height: @(G.Mood.Lid * 52)%;"></div> }
 		@if ( G.Trouble is { } trouble )
 		{
 			<div class="cover shade">
@@ -284,7 +288,7 @@
 				<div class="laptop">
 					<div class="bar"><label>alles-kommt.de</label><label>@($"Frei: {Euro( Math.Max( 0, R.Spendable ) )}{(R.Spendable != R.Money ? " (Schutz ist abgezogen)" : "")}")</label><div class="btn small" onclick=@G.ToggleLaptop>Zuklappen (E)</div></div>
 					<div class="grid">
-						@foreach ( var o in Online.Offers )
+						@foreach ( var o in Online.Offers.Where( x => x.Id != "futter" || R.CatHere && !R.CatSick ) )
 						{
 							<div class="offer @(R.CanOrder( o ) ? "" : "off")" onclick=@(() => G.Order( o ))>
 								<div class="row"><label class="n">@o.Name</label><label class="price">@(R.Ordered.Contains( o.Id ) ? "bestellt" : o.Once && R.Owns( o.Id ) ? "gekauft" : Euro( R.OfferPrice( o ) ))</label></div>
@@ -315,17 +319,20 @@
 
 	/// <summary>Das Bild ruckt noch ein Stück näher, und wenn etwas falsch ist, zittert es.</summary>
 	string Zoomed => (1f + MathF.Min( G.SinceReveal, 6 ) * .02f + (G.RevealedWrong ? MathF.Max( 0, .5f - G.SinceReveal ) * .5f : 0)).ToString( System.Globalization.CultureInfo.InvariantCulture );
+	/// <summary>Man beugt sich langsam über den Brief.</summary>
+	string LetterZoom => (1f + MathF.Min( G.SinceNote, 40 ) * .0045f).ToString( System.Globalization.CultureInfo.InvariantCulture );
 	Vector2 Jitter => G.RevealedWrong ? new Vector2( (int)(MathF.Sin( Time.Now * 61 ) * (G.SinceReveal < .7f ? 16 : 2)), (int)(MathF.Sin( Time.Now * 47 ) * (G.SinceReveal < .7f ? 12 : 2)) ) : default;
 
 
 	string EndPicture => R.Ending switch { Ending.Overrun => "overrun", Ending.Killed => "killed", Ending.Captured => "agency", _ => "train" };
 	string EndTitle => R.Ending switch { Ending.Overrun => "NIEMAND GEHT RAN", Ending.Killed => "DER NÄCHSTE, BITTE", Ending.Captured => "STUHL EINUNDVIERZIG", _ => R.CityEmpty ? "DER LETZTE ZUG" : R.Innocents == 0 ? "NACH NORDEN" : "ES IST VORBEI" };
+	const string CapturedText = "Sie haben ihn gefangen. Er sitzt hinter Glas auf einem Stuhl, und zum ersten Mal hört ihm jemand zu, mit Tonband. Man bietet Ihnen eine Stelle an. Neue Stadt, neuer Laden, Wohnung vorhanden. Auf dem Fragebogen steht: Würde Sie jemand vermissen? Sie überlegen lange.";
 	string EndText => R.Ending switch
 	{
 		Ending.Overrun when R.Gone.Count >= 10 => "Sie haben aussortiert, bis kaum noch jemand übrig war. Die Übrigen winken Ihnen zu. Alle im selben Takt.",
 		Ending.Overrun when R.Caught > R.Fed => "Sie haben viele erkannt. Es waren immer einer mehr. Man kann eine Lawine nicht verhaften.",
 		Ending.Overrun => "Sie haben alle bedient. Alle sind satt geworden. Die Schutzagentur ist überlastet, und die Stadt ist still.",
-		Ending.Captured => "Sie haben ihn gefangen. Er sitzt hinter Glas auf einem Stuhl, und zum ersten Mal hört ihm jemand zu, mit Tonband. Man bietet Ihnen eine Stelle an. Neue Stadt, neuer Laden, Wohnung vorhanden. Auf dem Fragebogen steht: Würde Sie jemand vermissen? Sie überlegen lange.",
+		Ending.Captured => (R.CatHere ? CapturedText + Gisela.Captured : CapturedText),
 		Ending.Killed when R.Innocents >= 5 => "Sie haben alle gemeldet. Niemand kaufte mehr ein, niemand bezahlte mehr. Als Er kam, war keiner übrig, der den Unterschied bemerkt hätte.",
 		Ending.Killed => "Der Schutz hat nicht gereicht. Am nächsten Tag öffnet der Laden pünktlich. Mit Ihrem Gesicht.",
 		_ when R.CityEmpty && R.Innocents >= 4 => "Sie haben sie verkauft, einen nach dem anderen, und am Ende war die Stadt sicher. Es gab nur keine Stadt mehr.",

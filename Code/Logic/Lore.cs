@@ -119,10 +119,4 @@ public static class Lore
 		"ENDE. Es ist das Einzige hier, das jeden Abend gleich ausgeht.", "ENDE. Im Abspann steht ein Kassierer. Der stand da doch sonst nicht.", "ENDE. Heute verstehen Sie sein Gesicht. Er ist nicht traurig, weil er endlich nicht mehr zuhören muss.",
 		"ENDE. Sie haben alles mitgesprochen. Auch die Frau. Jetzt wissen Sie, was sie ruft. Es ist Ihr Name. Sie verstehen ihn nicht.", "ENDE. Der Fernseher ist aus. Der Film war schon seit einer Weile aus.", "ENDE. Sie wissen jetzt, dass es diesen Zug wirklich gibt.", "ENDE. Sie packen den Aktenkoffer. Er ist leer. Er war im Film auch leer.",
 	};
-
-	/// <summary>Auf der Treppe nach unten, nachts. Der Reihe nach, je Runde eine.</summary>
-	public static readonly string[] Stairs =
-	{
-		"Vierzehn Stufen. So viele sind es.", "Achtundzwanzig. Sie haben sich verzählt.", "Unten müsste längst die Tür kommen.", "Die Bilder hängen anders als vorhin.", "Jemand geht mit Ihnen. Immer eine Stufe später.", "Hier waren Sie schon.",
-	};
 }

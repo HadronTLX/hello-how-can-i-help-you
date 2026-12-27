@@ -33,7 +33,12 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 - `Code/Logic/Double.cs`: der Doppelgänger, alles was er nachts sagt
 - `Code/Logic/Colleague.cs`: Larry, der Kollege, und der Albtraum
 - `Code/Logic/Agent.cs`: der Mann im schwarzen Anzug (Tag 1 und Tag 7)
-- `Code/Logic/Lore.cs`: die Wahrheit in 20 Fundstücken, Begegnungen mit Doppelgängern, Geschichten der Überlebenden, der Film, die Treppe
+- `Code/Logic/Lore.cs`: die Wahrheit in 20 Fundstücken, Begegnungen mit Doppelgängern, Geschichten der Überlebenden, der Film
+- `Code/Logic/Nature.cs`: wer Fragen mag, wer Ruhe will, und was dann im Notizbuch steht
+- `Code/World/NightMood.cs`: Aufwachen um 3:17, Dunst und Licht
+- `Code/World/StairsHaunt.cs`: die langen Treppen in der Nacht
+- `Code/Logic/Gisela.cs`: Gisela, die Katze
+- `art_source/letter.py`: der Brief mit der Pistole
 - `Code/Logic/GuardTalk.cs`: Uwe, der Wachmann
 - `Code/World/TrainRide.cs`: das Ende im Zug
 - `Code/Logic/Town.cs`: Adressen, letzte Worte und Häuser aller Bewohner, Texte zur Untersuchung
@@ -46,3 +51,4 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 ## Ideen für später
 
 - Aufnahmen einer Überwachungskamera: die Stadt bei Nacht
+- Pistole nur einmal: beim ersten Mal, wenn der Doppelgänger in den Laden kommt (bisher: zwei Patronen, jedes Mal wenn er hereinkommt)

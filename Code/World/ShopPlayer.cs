@@ -25,11 +25,20 @@ public sealed class ShopPlayer : Component
 	public float Lean { get; set; }
 	/// <summary>Gehtempo, 1 = normal. Nachts auf der Treppe geht man langsam.</summary>
 	public float Slow { get; set; } = 1;
+	/// <summary>1 = liegt auf dem Boden (aufwachen), 0 = steht.</summary>
+	public float Lying { get; set; }
 	Vector2 drift;
 	/// <summary>Maus als Abstand zur Bildmitte, je -1 bis 1.</summary>
 	public static Vector2 MouseOffset() => Screen.Width < 1 ? default : new Vector2( MathX.Clamp( Mouse.Position.x / Screen.Width * 2 - 1, -1, 1 ), MathX.Clamp( Mouse.Position.y / Screen.Height * 2 - 1, -1, 1 ) );
-	/// <summary>Auf der Treppe unbemerkt versetzen. y positiv = nach unten.</summary>
-	public void Shift( float y ) { var before = Feet; Feet = new Vector3( Feet.x, Feet.y + y, 0 ); Feet = Feet.WithZ( Ground( Feet ) ); Camera.WorldPosition += Feet - before; }
+	/// <summary>Geht man gerade die langen Treppen der Nacht hinunter?</summary>
+	public bool Endless { get; set; }
+	/// <summary>Langsames Schwanken von außen: Winkel, Versatz, Blickweite.</summary>
+	public Angles Wobble { get; set; }
+	public Vector3 WobbleOffset { get; set; }
+	public float WobbleFov { get; set; }
+	public bool Moving => velocity.Length > 8;
+	/// <summary>Unbemerkt auf die langen Treppen wechseln: gleiche Stelle, nur tiefer.</summary>
+	public void EnterEndless() { var before = Feet; Endless = true; Feet = Resolve( Feet ); Camera.WorldPosition += Feet - before; }
 
 	/// <summary>Dinge, mit denen man etwas tun kann. Türmitte, Bildschirm, Kasse, Fenster, Matratze.</summary>
 	public List<Target> Targets { get; } = new()
@@ -50,6 +59,7 @@ public sealed class ShopPlayer : Component
 		new( "puzzle", new( 109, -548, 160 ), 95, .92f ),
 		new( "radio", new( -60, -466, 160 ), 80, .93f ),
 		new( "cat", new( 0, 0, -9999 ), 125, .86f ),
+		new( "karton", new( 36, -632, 130 ), 80, .92f ),
 	};
 
 	/// <summary>Kundschaft im Laden: schiebt einen sanft zur Seite, statt durch einen hindurchzulaufen.</summary>
@@ -68,7 +78,7 @@ public sealed class ShopPlayer : Component
 	List<Blocker> blockers = new(); float bob, stepAt; Vector3 velocity;
 	protected override void OnStart() => blockers = Scene.GetAllComponents<Blocker>().ToList();
 
-	public void SitDown() { AtCounter = true; Zoom = false; Aim = ""; }
+	public void SitDown() { AtCounter = true; Endless = false; Zoom = false; Aim = ""; }
 	public void StandUp( Vector3? feet = null, Angles? look = null )
 	{
 		if ( AtCounter ) Look = look ?? Camera.WorldRotation.Angles().WithRoll( 0 );
@@ -78,6 +88,7 @@ public sealed class ShopPlayer : Component
 
 	Vector3 Resolve( Vector3 p )
 	{
+		if ( Endless ) { var y = MathX.Clamp( p.y, StairsHaunt.Top, 200 ); return new Vector3( MathX.Clamp( p.x, -3, 16 ), y, StairsHaunt.Height( y ) ); }
 		if ( Avoid is { } a && (p - a).WithZ( 0 ) is var off && off.Length < 40 ) p = (a + (off.Length > .5f ? off.Normal : Vector3.Right) * 40).WithZ( 0 );
 		for ( var i = 0; i < 3; i++ ) foreach ( var b in blockers ) if ( b.IsValid() && b.Active ) p = b.Push( p, Radius );
 		return new Vector3( MathX.Clamp( p.x, RoomMin.x + Radius, RoomMax.x - Radius ), MathX.Clamp( p.y, RoomMin.y + Radius, RoomMax.y - Radius ), Ground( p ) );
@@ -123,12 +134,12 @@ public sealed class ShopPlayer : Component
 		{
 			var l = Look + Input.AnalogLook * (Zoom ? .4f : 1); Look = new Angles( MathX.Clamp( l.pitch, -80, 80 ), l.yaw, 0 );
 			var move = Input.AnalogMove; if ( move.Length > .1f ) Zoom = false;
-			Walk( move, Time.Delta );
+			Walk( Lying > .05f ? 0 : move, Time.Delta );
 		}
-		var eye = Feet + Vector3.Up * (64 + MathF.Sin( bob * 2 ) * .9f);
-		Camera.WorldPosition = Vector3.Lerp( Camera.WorldPosition, eye, MathX.Clamp( Time.Delta * 16, 0, 1 ) );
-		Camera.WorldRotation = (Look + sway).ToRotation();
-		Camera.FieldOfView = MathX.Lerp( Camera.FieldOfView, Zoom ? 32 : 78, Time.Delta * 6 );
+		var up = 1 - Lying * Lying * (3 - 2 * Lying); var eye = Feet + Vector3.Up * (13 + 51 * up + MathF.Sin( bob * 2 ) * .9f);
+		Camera.WorldPosition = Vector3.Lerp( Camera.WorldPosition, eye + WobbleOffset, MathX.Clamp( Time.Delta * 16, 0, 1 ) );
+		Camera.WorldRotation = (Look + sway + Wobble + new Angles( 0, 0, (1 - up) * 62 )).ToRotation();
+		Camera.FieldOfView = MathX.Lerp( Camera.FieldOfView, Zoom ? 32 : 78 + WobbleFov, Time.Delta * 6 );
 		FindAim();
 	}
 }

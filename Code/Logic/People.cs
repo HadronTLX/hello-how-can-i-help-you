@@ -4,6 +4,8 @@ public enum PersonKind { Regular, Sporadic }
 public sealed class Person
 {
 	public string Id, Name, About;
+	/// <summary>Name nach "bei" oder als Objekt: Herrn Krause.</summary>
+	public string NameObj => Name.Replace( "Herr ", "Herrn " );
 	public string Street => Town.Of( Id ).Street;
 	public PersonKind Kind = PersonKind.Regular;
 	/// <summary>Üblicher Einkauf.</summary>
@@ -176,8 +178,8 @@ public static class People
 		new[]{ "Ich komme von hier. Von genau hier.", "Von unter dem Boden. Unter dem Laden." }, new[]{ "Erzählen Sie von sich. Wo schlafen Sie?", "Schläft jemand daneben?" },
 		new[]{ "Mein Beruf ist Mensch. Seit Dienstag.", "Es gefällt mir. Es ist warm darin." }, new[]{ "Ich habe Familie. Sie ist in der Nähe.", "Sie steht hinter Ihnen. Nein. Noch nicht." },
 	};
-	public static readonly string[] RumorWalker = { "Übrigens: {0} hat mich vorhin nicht erkannt. Und viel zu lange gelächelt.", "Passen Sie bei {0} auf. Die Stimme stimmt nicht mehr.", "Ich hab {0} gesehen. Stand im Dunkeln an der Wand. Einfach so." };
-	public static readonly string[] RumorHuman = { "{0} hab ich eben getroffen. Ganz normal, wir haben gelacht.", "{0} kommt wohl noch. Alles gut bei denen, hab extra nachgefragt." };
+	public static readonly string[] RumorWalker = { "Übrigens: {0} hat mich vorhin nicht erkannt. Und viel zu lange gelächelt.", "Passen Sie bei {1} auf. Die Stimme stimmt nicht mehr.", "Ich hab {1} gesehen. Stand im Dunkeln an der Wand. Einfach so." };
+	public static readonly string[] RumorHuman = { "{1} hab ich eben getroffen. Ganz normal, wir haben gelacht.", "{0} kommt wohl noch. Alles gut bei denen, hab extra nachgefragt." };
 	public static readonly string[] Refuse = { "Keine Zeit. Kassieren Sie bitte.", "Heute nicht, ja?", "Ich muss wirklich los." };
 	/// <summary>Durch das Glas beobachtet, solange sie sich unbeobachtet fühlen.</summary>
 	public static readonly string[] DoorNotes = { "Schaut auf die Uhr.", "Tritt von einem Fuß auf den anderen.", "Liest den Aushang.", "Der Atem beschlägt das Glas.", "Zieht den Kragen hoch.", "Winkt kurz." };

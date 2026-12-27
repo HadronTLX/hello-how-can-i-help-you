@@ -202,7 +202,7 @@ def endings():
 
 if __name__ == "__main__":
     for i, (k, f) in enumerate(RELICS.items()): finish(f(), (240, 240), P("relics", f"{k}.png"), .25, i+3)
-    HOME = dict(radio=radio, tropfen=tropfen, lampe=lampe, schild=schild, riegel=riegel, kamera=kamera, koffer=koffer, suppe=PRODUCTS["suppe"], pflanze=lambda: pflanze(0), pflanze1=lambda: pflanze(1), pflanze2=lambda: pflanze(2), puzzle=lambda: puzzle(0), puzzle1=lambda: puzzle(1), puzzle2=lambda: puzzle(2), puzzle3=lambda: puzzle(3))
+    HOME = dict(radio=radio, tropfen=tropfen, lampe=lampe, schild=schild, riegel=riegel, kamera=kamera, koffer=koffer, suppe=PRODUCTS["suppe"], futter=PRODUCTS["katzenfutter"], pflanze=lambda: pflanze(0), pflanze1=lambda: pflanze(1), pflanze2=lambda: pflanze(2), puzzle=lambda: puzzle(0), puzzle1=lambda: puzzle(1), puzzle2=lambda: puzzle(2), puzzle3=lambda: puzzle(3))
     for i, (k, f) in enumerate(HOME.items()): finish(f(), (160, 160), P("home", f"{k}.png"), .25, i+40)
     from people import PEOPLE as ALL
     for n in ("krause","albers","jonas","lena","timo","demir","nadja","rosa","sandner","wanda","gustav","braut"): [rahmen(n, m) for m in ("base", "weg", "sie")]

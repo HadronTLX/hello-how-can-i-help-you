@@ -1,75 +1,86 @@
 /// <summary>
-/// Nachts hat die Treppe nach unten mehr Stufen als am Tag. Man geht, und man ist wieder weiter oben,
-/// nur die Bilder an der Wand haben sich verändert. Je später und je schuldiger, desto länger.
+/// Nachts führt die Treppe nicht in den Laden. Unten geht die Tür auf, und dahinter ist wieder Treppe.
+/// Kein Schreck: nur Dunst, langsame Schritte, ein Schwanken, das sich aufschaukelt, und irgendwann wird es schwarz.
+/// Die Treppen stehen als eigenes Stück tief unter dem Haus und schließen unmerklich an die echte an.
 /// </summary>
 [Title( "Stairs Haunt" ), Category( "Laden" ), Icon( "stairs" )]
 public sealed class StairsHaunt : Component
 {
 	[Property] public ShopPlayer Player { get; set; }
+	/// <summary>Bilder an der echten Treppe.</summary>
 	[Property] public List<PngSprite> Frames { get; set; } = new();
-	/// <summary>Drehpunkt der pendelnden Lampe, Licht hängt darunter.</summary>
-	[Property] public GameObject Pendulum { get; set; }
-	[Property] public PointLight Bulb { get; set; }
-	[Property] public RoomBox Glow { get; set; }
-	/// <summary>Das normale Treppenlicht, geht nachts aus.</summary>
-	[Property] public PointLight StairLight { get; set; }
-	/// <summary>Schwarze Flächen, hinter denen es scheinbar endlos weitergeht.</summary>
-	[Property] public GameObject DarkBelow { get; set; }
-	[Property] public GameObject DarkAbove { get; set; }
-	[Property] public PngSprite Figure { get; set; }
+	/// <summary>Die langen Treppen, nur eingeschaltet, solange man sie geht.</summary>
+	[Property] public GameObject Below { get; set; }
+	[Property] public List<ShopDoor> Doors { get; set; } = new();
+	/// <summary>Bilder an den langen Treppen, nach unten hin werden es weniger.</summary>
+	[Property] public List<PngSprite> BelowFrames { get; set; } = new();
+
+	/// <summary>Eine Treppe mit Absatz und Tür: Länge, Höhe, Abstand zur Tür. Start ist die oberste Stufe.</summary>
+	public const float Period = 194, Drop = 120, ToDoor = 178, Top = -386, Depth = -2000;
+	public static float Height( float y ) { var s = MathF.Max( 0, y - Top ); var n = MathF.Floor( s / Period ); return Depth + Drop - n * Drop - MathX.Clamp( (s - n * Period) / 160, 0, 1 ) * Drop; }
+	static float DoorY( int i ) => Top + i * Period + ToDoor;
 
 	static readonly string[] Portraits = { "krause", "albers", "jonas", "lena", "timo", "demir", "nadja", "rosa", "sandner", "wanda", "gustav", "braut" };
-	const float Step = 10.67f;
-	/// <summary>Eine Runde sind acht Stufen.</summary>
-	const float Loop = Step * 8;
-
 	public bool Haunted { get; private set; }
-	public string Text { get; private set; } = "";
-	/// <summary>Für einen Wimpernschlag ist alles schwarz.</summary>
-	public bool Blind => Haunted && !black;
-	int left, done; TimeUntil black; TimeSince sinceSwing, sinceFigure; bool figureShown, isCat; SoundHandle murmur;
-	ShopGame G => ShopGame.Current;
+	public bool OnStairs { get; private set; }
+	/// <summary>Schwarzblende, 0 bis 1.</summary>
+	public float Fade { get; private set; }
+	public string Text => OnStairs && since > 5 && since < 10 && count > 1 && Player.Feet.y > Top + Period ? "Hier müsste der Laden sein." : "";
+	int count; bool arrived; float curve; TimeSince since, fading, back; bool dark; SoundHandle drone; ShopGame G => ShopGame.Current;
 
-	/// <summary>Mitten in der Nacht geweckt: Der Weg nach unten beginnt.</summary>
-	public void Begin( Run r, bool cat )
+	protected override void OnStart() { Below.Enabled = false; Hang(); }
+
+	/// <summary>Mitten in der Nacht geweckt. Je später, desto länger ist der Weg.</summary>
+	public void Begin( Run r, bool cat ) { End(); count = cat || r.Day <= 1 ? 1 : r.Day <= 4 ? 2 : 3; Haunted = true; arrived = dark = false; }
+	public void End()
 	{
-		left = Math.Clamp( 1 + r.Day / 2 + (r.Guilt > 0 ? 1 : 0), 1, 5 ); if ( cat ) left = Math.Min( left, 2 );
-		done = 0; Text = ""; figureShown = false; isCat = cat; Haunted = true; black = 0; Hang( 0 ); murmur?.Stop(); murmur = Sfx.Play( "murmur", .3f, .8f );
+		if ( OnStairs ) Leave(); Haunted = OnStairs = dark = false; Fade = 0; Below.Enabled = false; drone?.Stop( 2 ); drone = null; Hang();
 	}
-	public void End() { Haunted = false; Text = ""; murmur?.Stop( 1 ); murmur = null; if ( Player.IsValid() ) Player.Slow = 1; if ( Figure.IsValid() ) Figure.Enabled = false; Hang( 0 ); }
+	void Leave() { OnStairs = false; Player.Endless = false; Player.Slow = 1; Player.Wobble = default; Player.WobbleOffset = 0; Player.WobbleFov = 0; Below.Enabled = false; }
 
-	/// <summary>Bilder aufhängen. 0 = wie am Tag, später zerkratzt, zuletzt nur noch Sie.</summary>
-	void Hang( int stage )
+	/// <summary>Porträts der Bewohner. Wer nicht mehr da ist, dessen Rahmen ist leer.</summary>
+	void Hang()
 	{
-		var r = G?.Run; for ( var i = 0; i < Frames.Count; i++ )
-		{
-			if ( !Frames[i].IsValid() ) continue; var id = Portraits[(i + stage * 3) % Portraits.Length]; var mode = r is not null && r.Gone.Contains( id ) ? "weg" : "base";
-			if ( stage == 1 && i % 2 == 0 || stage is 2 ) mode = "weg"; if ( stage >= 3 || stage > 0 && left == 0 ) mode = "sie"; Frames[i].Image = $"textures/frames/{id}_{mode}.png";
-		}
+		var r = G?.Run; string Img( int i ) { var id = Portraits[i % Portraits.Length]; return r is not null && r.Gone.Contains( id ) ? "textures/world/black.png" : $"textures/frames/{id}_base.png"; }
+		for ( var i = 0; i < Frames.Count; i++ ) if ( Frames[i].IsValid() ) Frames[i].Image = Img( i );
+		for ( var i = 0; i < BelowFrames.Count; i++ ) if ( BelowFrames[i].IsValid() ) BelowFrames[i].Image = i < Frames.Count ? Img( i ) : "textures/world/black.png";
 	}
 
 	protected override void OnUpdate()
 	{
-		if ( !Player.IsValid() || G is null ) return;
-		if ( Haunted && G.Phase is not (Phase.Visit or Phase.Cat) ) End();
-		var y = Player.Feet.y; var on = Haunted && y < -212 && !Player.AtCounter;
-		StairLight.Enabled = !Haunted; Pendulum.Enabled = Haunted; DarkBelow.Enabled = on && left > 0; DarkAbove.Enabled = on && done > 0 && y - 72 > -384;
-		if ( !Haunted ) { Figure.Enabled = false; return; }
-		var inside = y is > -392 and < -214; Player.Slow = inside ? .47f : 1;
-		// Pendel
-		var swing = MathF.Sin( Time.Now * 1.9f ) * (14 + done * 5); Pendulum.LocalRotation = Rotation.FromPitch( swing ); if ( sinceSwing > MathF.PI / 1.9f ) { sinceSwing = 0; Sfx.Play( "creak", inside ? .5f : .16f, Game.Random.Float( .8f, 1.05f ) ); }
-		var red = MathX.Clamp( done / 4f, 0, 1 ); var f = Game.Random.Float() < .06f + red * .1f ? .2f : 1; var c = Color.Lerp( new Color( 1, .72f, .4f ), new Color( 1, .1f, .05f ), red ); Bulb.LightColor = c * f * .5f; Glow.SetTint( c * f );
-		if ( murmur is { } m && m.IsValid() ) m.Volume = inside ? .5f : .18f; else if ( inside ) murmur = Sfx.Play( "murmur", .5f, .8f - done * .06f );
-		if ( !on ) { Figure.Enabled = false; if ( y > -205 ) End(); return; }
-		var d = MathF.Min( y + 74, -213 ); DarkBelow.WorldPosition = new Vector3( 6.5f, d, ShopPlayer.Ground( new Vector3( 0, d, 0 ) ) + 60 ); DarkBelow.WorldRotation = Rotation.FromYaw( 90 ); DarkAbove.WorldPosition = new Vector3( 6.5f, y - 72, ShopPlayer.Ground( new Vector3( 0, y - 72, 0 ) ) + 60 ); DarkAbove.WorldRotation = Rotation.FromYaw( -90 );
-		if ( left > 0 && y > -264 )
+		if ( !Player.IsValid() || G is null || !Haunted ) return;
+		if ( G.Run is null || G.Phase is not (Phase.Visit or Phase.Cat) ) { End(); return; }
+		if ( dark ) { UpdateDark(); return; }
+		if ( Player.AtCounter || Player.Lying > 0 ) return;
+		var y = Player.Feet.y;
+		if ( !OnStairs )
 		{
-			// unbemerkt acht Stufen zurück nach oben
-			left--; done++; Player.Shift( -Loop ); black = .14f; Text = Lore.Stairs[Math.Min( done, Lore.Stairs.Length ) - 1]; Hang( done ); Sfx.Play( done % 2 == 0 ? "slam" : "step1", done % 2 == 0 ? .45f : .6f, .7f ); return;
+			if ( arrived ) return;
+			if ( y > -330 ) { arrived = true; return; }          // schon unten
+			if ( y < Top + 3 ) return;
+			OnStairs = true; since = 0; curve = 0; Below.Enabled = true; foreach ( var d in Doors ) d.SetOpen( false ); Player.EnterEndless(); drone = Sfx.Play( "murmur", .001f, .5f ); y = Player.Feet.y;
 		}
-		// zuletzt steht unten jemand
-		if ( left == 0 && !isCat && !figureShown && done > 0 && y > -352 ) { figureShown = true; sinceFigure = 0; Figure.Image = $"textures/people/double{G.Run.DoubleStage}_base.png"; Figure.Size = G.Run.DoubleStage <= 2 ? new Vector2( 79, 79 ) : new Vector2( 40.5f, 81 ); }
-		var there = figureShown && sinceFigure < 2.2f && y < -272; if ( Figure.Enabled && !there ) { black = .16f; Sfx.Play( "stinger", .3f, .7f ); Text = "Da war niemand. Da ist die Tür."; }
-		Figure.Enabled = there; if ( there ) { Figure.WorldPosition = new Vector3( 6.5f + MathF.Sin( Time.Now * 31 ) * .3f, -224, 40 ); Figure.WorldRotation = Rotation.FromYaw( 90 ); Figure.Tint = new Color( .2f, .1f, .09f ); }
+		var end = DoorY( count - 1 ); var k = MathX.Clamp( (y - Top) / (end - Top), 0, 1 );
+		Player.Slow = MathX.Lerp( .46f, .30f, k ); if ( drone is { } h && h.IsValid() ) h.Volume = .05f + k * .16f;
+		// Türen gehen von allein und sehr langsam auf
+		for ( var i = 0; i < Doors.Count; i++ ) if ( y > DoorY( i ) - 125 ) Doors[i].SetOpen( true );
+
+		// Schwanken: sehr langsam, wächst als Kurve mit dem Weg, und beim Gehen stärker als im Stehen
+		curve = MathX.Lerp( curve, Player.Moving ? 1 : .35f, Time.Delta * .5f ); var a = k * k * (3 - 2 * k) * curve; float t = since;
+		Player.Wobble = new Angles( (MathF.Sin( t * .71f ) + .5f * MathF.Sin( t * 1.27f + 1 )) * 2.6f * a, (MathF.Sin( t * .47f + 2 ) + .4f * MathF.Sin( t * 1.03f )) * 7f * a, (MathF.Sin( t * .59f ) + .45f * MathF.Sin( t * .97f + .5f )) * 11f * a );
+		Player.WobbleOffset = new Vector3( MathF.Sin( t * .53f ) * 3.2f * a, 0, MathF.Sin( t * .83f ) * 2.2f * a ); Player.WobbleFov = MathF.Sin( t * .41f ) * 7 * a + 9 * a;
+
+		if ( y > end - 40 ) { dark = true; fading = 0; Fade = 0; back = -100; }
+	}
+
+	/// <summary>Schwarz werden, unten stehen, langsam wieder sehen.</summary>
+	void UpdateDark()
+	{
+		if ( OnStairs )
+		{
+			Fade = MathX.Clamp( fading / 2.6f, 0, 1 ); Player.Slow = .3f * (1 - Fade); if ( fading < 3.5f ) return;
+			Leave(); arrived = true; Player.StandUp( new Vector3( 22, -176, 0 ), new Angles( 3, 58, 0 ) ); drone?.Stop( 3 ); drone = null; back = 0; return;
+		}
+		Fade = MathX.Clamp( 1 - (back - .5f) / 2.8f, 0, 1 ); Player.Slow = MathX.Lerp( 1, .35f, Fade ); if ( Fade <= 0 ) { dark = false; Player.Slow = 1; }
 	}
 }

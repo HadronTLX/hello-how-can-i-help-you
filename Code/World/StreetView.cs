@@ -62,6 +62,7 @@ public sealed class StreetView : Component
 	public string Describe( HouseCard h )
 	{
 		if ( h is null || R is null ) return "";
+		if ( h.House == "larry" && (R.CatHere || R.CatBuried && R.LarryHouse == HomeState.Dark && !R.LarryStays) ) return R.CatBuried ? Gisela.HouseBuried : R.LarryHouse switch { HomeState.Cold => Gisela.HouseWrong, HomeState.Dark => Gisela.HouseDark, _ => Gisela.HouseLit };
 		if ( h.House == "larry" ) return R.LarryHouse switch { HomeState.Cold => Town.LarryWrong, HomeState.Dark => R.LarryStays ? Town.LarryNoCat : Town.LarryEmpty, _ => R.CatDead ? Town.LarryCatDead : Town.LarryHouse };
 		if ( h.Fixed.Length > 0 ) return h.About;
 		var p = People.Get( h.House ); var home = Town.Of( h.House );

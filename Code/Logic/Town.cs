@@ -102,5 +102,5 @@ public static class TalkText
 		"Alle haben Angst. Ich habe es gerochen und dachte: Zuhause.", "Früher war alles draußen. Jetzt ist vieles drinnen.",
 	};
 	public static readonly string[] Alone = { "Niemand. Die Straße war leer. Sie ist jetzt immer leer.", "Nur Leute, die weggesehen haben. Ich auch." };
-	public static readonly string[] Missing = { "{0} ist weg. Einfach abgeholt. Wer macht denn so was?", "Bei {0} ist alles dunkel. Ich bin schneller gegangen.", "Ich habe {0} heute im Geist noch gegrüßt. Man vergisst es ja." };
+	public static readonly string[] Missing = { "{0} ist weg. Einfach abgeholt. Wer macht denn so was?", "Bei {1} ist alles dunkel. Ich bin schneller gegangen.", "Ich habe {1} heute im Geist noch gegrüßt. Man vergisst es ja." };
 }
