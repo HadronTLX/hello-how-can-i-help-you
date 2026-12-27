@@ -178,5 +178,8 @@ public static class People
 	public static readonly string[] RumorWalker = { "Übrigens: {0} hat mich vorhin nicht erkannt. Und viel zu lange gelächelt.", "Passen Sie bei {0} auf. Die Stimme stimmt nicht mehr.", "Ich hab {0} gesehen. Stand im Dunkeln an der Wand. Einfach so." };
 	public static readonly string[] RumorHuman = { "{0} hab ich eben getroffen. Ganz normal, wir haben gelacht.", "{0} kommt wohl noch. Alles gut bei denen, hab extra nachgefragt." };
 	public static readonly string[] Refuse = { "Keine Zeit. Kassieren Sie bitte.", "Heute nicht, ja?", "Ich muss wirklich los." };
+	/// <summary>Durch das Glas beobachtet, solange sie sich unbeobachtet fühlen.</summary>
+	public static readonly string[] DoorNotes = { "Schaut auf die Uhr.", "Tritt von einem Fuß auf den anderen.", "Liest den Aushang.", "Der Atem beschlägt das Glas.", "Zieht den Kragen hoch.", "Winkt kurz." };
+	public static readonly string[] WalkerDoorNotes = { "Das Glas beschlägt nicht.", "Übt ein Lächeln. Noch einmal. Noch einmal.", "Die Laterne wirft keinen Schatten.", "Steht reglos. Seit Minuten.", "Tastet das eigene Gesicht ab, als säße es schief." };
 	public const string SmellNote = "Ein süßlicher Geruch zieht über die Theke.";
 }

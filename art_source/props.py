@@ -247,7 +247,7 @@ def screens():
         a = np.asarray(im.convert("RGB")).astype(float)/255; a *= np.where(np.arange(h) % 3 == 0, .78, 1.05)[:, None, None]
         save(dither(a.astype(np.float32), 11), f"{ROOT}/tv/{n}.png")
     for n, var, c in (("news", "base", (.10,.2,.32)), ("news_wrong", "eyes", (.10,.2,.32)), ("news_true", "true", (.3,.04,.04))):
-        im = bg(c, tuple(k*.4 for k in c), 21); p = Image.open(f"{PEOPLE_OUT}/sprecherin_{var}.png").convert("RGBA").resize((190, 240), Image.NEAREST); im.alpha_composite(p, (30, 8)); 
+        im = bg(c, tuple(k*.4 for k in c), 21); p = Image.open(f"{PEOPLE_OUT}/sprecherin_{var}.png").convert("RGBA").crop((0, 0, 300, 380)).resize((190, 240), Image.NEAREST); im.alpha_composite(p, (30, 8)); 
         d = ImageDraw.Draw(im); d.rectangle((206, 26, 304, 96), fill=(170,30,30)); d.text((255, 61), "NEWS", font=font(32), fill=(240,236,220), anchor="mm"); out(im, n)
     for i, (k, t, c) in enumerate((("koingstrong","KOING!\nSTRONG!",(.16,.42,.10)), ("mett","SO FRISCH!",(.55,.16,.12)), ("haarfarbe","SEI WIEDER\nDU.",(.45,.28,.2)), ("zahnpasta","LÄCHELN!",(.2,.42,.6)), ("lotion","WIE NEUE\nHAUT",(.6,.36,.42)), ("sonnenbrille","SEHEN IST\nALLES",(.6,.45,.1)), ("deo","RIECH NACH\nMENSCH",(.12,.4,.44)))):
         im = bg(c, tuple(v*.35 for v in c), 30+i); d = ImageDraw.Draw(im); cx, cy = 100, 124

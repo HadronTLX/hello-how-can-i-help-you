@@ -13,11 +13,14 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 
 | Taste | Aktion |
 |---|---|
+| WASD, Maus | laufen und umsehen (an der Kasse: aufstehen) |
+| E | benutzen: Tür aufschließen, Kunden hereinlassen, Kasse, Fernseher, Fenster, Bett |
+| Tab | Notizbuch |
 | Ware anklicken | nachfragen (1 Energie) |
 | 1 | abkassieren |
 | 2 | melden |
 | 3 | ausführlich reden (4 Energie) |
-| E | Koingstrong trinken (kostet Geld, gibt 4 Energie) |
+| Q | Koingstrong trinken (kostet Geld, gibt 4 Energie) |
 | Leertaste | weiter |
 
 ## Ändern

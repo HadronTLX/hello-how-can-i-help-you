@@ -10,7 +10,8 @@
 			<label class="logo">HELLO, HOW CAN I HELP YOU</label>
 			<label class="sub">Jeder kauft ein. Nicht jeder ist jemand.</label>
 			<div class="btn big" onclick=@(() => G.NewGame())>Schicht beginnen</div>
-			<label class="fine">Ware anklicken: nachfragen · 1: abkassieren · 2: melden · 3: reden · E: Koingstrong · Leertaste: weiter</label>
+			<label class="fine">WASD: laufen · Maus: umsehen · E: benutzen · Tab: Notizbuch · Q: Koingstrong</label>
+			<label class="fine">An der Kasse: Ware anklicken: nachfragen · 1: abkassieren · 2: melden · 3: reden · Leertaste: weiter</label>
 		</div>
 	}
 	else if ( G.Phase == Phase.Sleeping )
@@ -42,14 +43,30 @@
 			</div>
 			@if ( G.Phase == Phase.Day )
 			{
-				<div class="btn small drink @(R.CanDrink ? "" : "off")" onclick=@G.Drink>@(R.DrinksToday >= Run.DrinksPerDay ? "Herzrasen. Genug für heute." : $"Koingstrong +{Run.DrinkEnergy} ({Euro( R.DrinkPrice )})")</div>
+				<div class="btn small drink @(R.CanDrink ? "" : "off")" onclick=@G.Drink>@(R.DrinksToday >= Run.DrinksPerDay ? "Herzrasen. Genug für heute." : $"Koingstrong +{Run.DrinkEnergy} ({Euro( R.DrinkPrice )}) [Q]")</div>
 			}
 			@if ( G.Phase == Phase.Day ) { <label class="count">@($"Kunde {G.CustomerNumber} / {R.Today.Count}")</label> }
 			@if ( R.Wounded ) { <label class="wound">Verletzt</label> }
-			<div class="btn small" onclick=@(() => book = !book)>@(book ? "Notizbuch schließen" : "Notizbuch")</div>
+			<div class="btn small" onclick=@(() => G.BookOpen = !G.BookOpen)>@(G.BookOpen ? "Notizbuch schließen (Tab)" : "Notizbuch (Tab)")</div>
 		</div>
 
-		@if ( G.Phase == Phase.Day )
+		@if ( G.Goal.Length > 0 ) { <div class="goal"><label>@G.Goal</label></div> }
+
+		@if ( G.Walking )
+		{
+			<div class="aim"><div class="dot @(G.Prompt.Length > 0 ? "on" : "")"></div></div>
+			@if ( G.Prompt.Length > 0 ) { <div class="prompt"><label class="key">E</label><label>@G.Prompt</label></div> }
+			@if ( G.WatchingTv && G.Tv.Text.Length > 0 )
+			{
+				<div class="sub-tv"><label class="who">@G.Tv.Head</label><label class="speech">@G.Tv.Text</label>@if ( G.Phase == Phase.Night && !G.NewsDone ) { <label class="fine">Leertaste: weiter</label> }</div>
+			}
+			else if ( G.Sight.Length > 0 ) { <div class="sub-tv"><label class="note">@G.Sight</label></div> }
+			else if ( G.Phase == Phase.Day && (G.Speech.Length > 0 || G.Narration.Length > 0) )
+			{
+				<div class="sub-tv">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }<label class="speech">@G.TypedSpeech</label><label class="note">@G.Narration</label></div>
+			}
+		}
+		else if ( G.Phase == Phase.Day )
 		{
 			@if ( G.CanAct )
 			{
@@ -82,6 +99,13 @@
 						<label class="fine">@($"Nachfragen: {V.Patience - V.Cart.Count( x => x.Asked )} übrig, je -{Run.AskCost}")</label>
 					</div>
 				}
+				else if ( G.SomeoneWaits || G.ShopClosed )
+				{
+					<div class="acts">
+						<div class="btn open" onclick=@G.UseDoor>@(G.ShopClosed ? "Türöffner: Laden auf" : "Hereinlassen (E)")</div>
+						<label class="fine">WASD: aufstehen und selbst nachsehen</label>
+					</div>
+				}
 			</div>
 		}
 		else
@@ -103,7 +127,7 @@
 				else
 				{
 					<label class="h">Morgen ist Ihr erster Tag</label>
-					<label class="fine">Sehen Sie die Nachrichten. Dann schlafen Sie. Ab morgen kostet die Nacht Geld.</label>
+					<label class="fine">Die Nachrichten laufen im Fernsehen, danach können Sie schlafen. Ab morgen kostet die Nacht Geld. Mit WASD laufen Sie durch den Laden.</label>
 				}
 				<div class="btn big @(G.CanSleep ? "" : "off")" onclick=@G.GoToSleep>Schlafen</div>
 				<label class="fine">@SleepHint</label>
@@ -120,7 +144,7 @@
 			</div>
 		}
 
-		@if ( book )
+		@if ( G.BookOpen )
 		{
 			<div class="book">
 				<div class="col">
@@ -161,7 +185,6 @@
 </root>
 @code
 {
-	bool book;
 	ShopGame G => ShopGame.Current;
 	Run R => G.Run;
 	Visit V => G.Visit;
@@ -173,7 +196,7 @@
 		return G.Camera.PointToScreenNormal( G.Items[i].WorldPosition ) * 100;
 	}
 
-	string SleepHint => G.CanSleep ? "" : !G.NewsDone ? "Erst die Nachrichten zu Ende sehen." : "Erst über den Schutz entscheiden.";
+	string SleepHint => G.CanSleep ? "" : !G.NewsDone ? "Die Nachrichten laufen noch." : "Erst über den Schutz entscheiden.";
 
 	string EndTitle => R.Ending switch { Ending.Overrun => "NIEMAND GEHT RAN", Ending.Killed => "SIE HABEN GEÖFFNET", _ => R.Innocents switch { 0 => "MORGEN", < 4 => "ES IST VORBEI", _ => "DIE LEERE STADT" } };
 	string EndText => R.Ending switch

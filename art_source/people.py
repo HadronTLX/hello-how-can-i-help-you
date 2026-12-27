@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 from multiprocessing import Pool
 
-W, H = 300, 380
+W, H = 300, 600   # Ganzkörper; die oberen 380 Zeilen sind die Büste (Fernsehen)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "textures", "people")
 F = np.float32
 
@@ -42,7 +42,7 @@ PEOPLE = {
  "paketbotin":P(skin=(140,96,72), hair=(30,24,24), style="bun", cloth=(156,120,40), shirt=(60,50,40), w=.92, jaw=.88, build=.92, hat="cap", hatcol=(120,84,30)),
  "wanderer":  P(skin=(186,138,110), hair=(110,90,70), style="long", cloth=(74,80,52), shirt=(110,96,70), beard=True, h=1.06, w=.95, build=1.0, age=.6),
  "musiker":   P(skin=(202,166,148), hair=(24,22,28), style="bob", cloth=(28,26,30), shirt=(110,30,34), w=.88, h=1.07, jaw=.85, build=.84, lid=.02),
- "braut":     P(skin=(226,192,176), hair=(92,64,44), style="bun", cloth=(206,202,192), shirt=(214,210,202), w=.9, jaw=.8, nose=.8, build=.8, eye=1.18, lid=.15),
+ "braut":     P(skin=(226,192,176), hair=(92,64,44), style="bun", cloth=(206,202,192), shirt=(214,210,202), w=.9, jaw=.8, nose=.8, build=.8, eye=1.18, lid=.15, dress=True),
  "monteur":   P(skin=(192,142,112), hair=(70,58,48), style="bald", cloth=(56,76,104), shirt=(90,90,90), w=1.06, jaw=1.14, nose=1.1, build=1.2, age=.4),
  # Fernsehen
  "sprecherin":P(skin=(214,178,160), hair=(196,170,116), style="bob", cloth=(110,36,44), shirt=(214,208,198), w=.93, jaw=.86, nose=.88, build=.88, eye=1.1, lid=.14),
@@ -147,7 +147,14 @@ def scene(p, c, var, sd):
     t = smin(t, cap(q, (1.32*bu, -2.4, -.15), (1.42*bu, -4., .05), .33), .1)
     t = smin(t, ell(p, (0, -1.72, -.15), (.52, .16, .48)), .12)
     t = t + .02*np.sin(x*7+y*5+sd)*np.sin(y*6)
+    if c.get("dress"):
+        t = smin(t, np.maximum(cap(p, (0, -2.6, -.15), (0, -5.2, -.15), .62)-.62*np.clip((-2.6-y)/2.4, 0, 1)-.04*np.sin(x*11), -5.3-y)*.7, .3)
+    else:
+        t = smin(t, ell(p, (0, -3.45, -.15), (.98*bu, .75, .56)), .25)
+        t = smin(t, cap(q, (.42*bu, -3.7, -.15), (.45*bu, -5.15, -.12), .3)+.02*np.sin(y*9+sd), .1)
     out.append((t, CLOTH))
+    out.append((ell(q, (.47*bu, -5.24, .1), (.27, .16, .46)), HAT))
+    out.append((ell(q, (1.42*bu, -4.33, .06), (.17, .3, .2)), SKIN))
     p = P0; q = (ax, y, z)
     # Hut
     if hat == "wide":
@@ -189,7 +196,7 @@ def dither(rgb, levels=13, amt=1.0):
 def render(args):
     name, var = args
     c = PEOPLE[name]; sd = (zlib.crc32(name.encode()) % 1000)/100
-    u, v = np.meshgrid(np.linspace(-1.8, 1.8, W, dtype=F), np.linspace(1.78, -2.78, H, dtype=F))
+    u, v = np.meshgrid(np.linspace(-1.8, 1.8, W, dtype=F), np.linspace(1.78, -5.42, H, dtype=F))
     u, v = u.ravel(), v.ravel()
     cam = 9.
     dx, dy, dz = u/cam, (v+.4)/cam, -np.ones_like(u)
@@ -246,7 +253,7 @@ def render(args):
         col[st] *= (1-.12*(gr[st, None] > 0))
     if var in ("peel", "true"):
         k = noise3(p, 4.6, sd+1)+.35*noise3(p, 12, sd)
-        a = sk & (k > .56); b = sk & (k > .46) & ~a
+        a = sk & (y > -2) & (k > .56); b = sk & (y > -2) & (k > .46) & ~a
         put(a, (132, 46, 40)); col[a] *= (1+.35*gr[a, None]); put(b, (226, 204, 176))
     if var == "true": col[sk] = col[sk]*np.array([.72, .72, .7], F)
     ey = mat == EYE
@@ -265,6 +272,8 @@ def render(args):
             else:
                 put(ey & (r < .074), c["iris"]); put(ey & (r > .062) & (r < .074), (30, 34, 36)); put(ey & (r < .03), (8, 8, 10))
     cl = mat == CLOTH
+    if not c.get('dress'): col[cl & (y < -3.3)] *= np.array([.5, .52, .58], F)     # Hose
+    put((mat == HAT) & (y < -4), (34, 28, 26))                                        # Schuhe
     vn = cl & (ax < .42*np.clip((y+2.59)/1.2, 0, 1)) & (z > 0)
     put(vn, c["shirt"])
     edge = cl & ~vn & (ax < .42*np.clip((y+2.59)/1.2, 0, 1)+.06) & (z > 0)

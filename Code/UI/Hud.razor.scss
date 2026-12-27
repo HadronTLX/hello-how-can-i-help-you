@@ -24,6 +24,11 @@ Hud {
 
 	.energy { flex-direction: row; align-items: center; gap: 10px; .cells { flex-direction: row; gap: 3px; } .cell { width: 11px; height: 22px; background-color: #2b281f; border: 1px solid $line; &.full { background-color: #96f03c; border-color: #96f03c; } } }
 
+	.goal { position: absolute; right: 32px; top: 88px; background-color: rgba( 12, 11, 8, 0.8 ); padding: 10px 20px; border: 2px solid $line; font-size: 20px; color: $ink; }
+	.aim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; align-items: center; justify-content: center; .dot { width: 6px; height: 6px; border-radius: 50%; background-color: rgba( 239, 230, 204, 0.5 ); &.on { width: 12px; height: 12px; background-color: $ink; } } }
+	.prompt { position: absolute; left: 0; right: 0; top: 56%; flex-direction: row; justify-content: center; align-items: center; gap: 12px; font-size: 24px; text-shadow: 0px 0px 8px black; .key { background-color: $ink; color: $paper; font-weight: 900; padding: 2px 12px; text-shadow: none; } }
+	.sub-tv { position: absolute; left: 20%; right: 20%; bottom: 50px; flex-direction: column; align-items: center; gap: 6px; background-color: rgba( 14, 12, 9, 0.85 ); padding: 14px 28px; .who { color: #d9c46a; font-weight: 800; font-size: 22px; } .speech { font-size: 25px; text-align: center; } .note { color: $dim; font-size: 21px; font-style: italic; text-align: center; } }
+
 	.hotspot {
 		position: absolute; width: 8%; height: 17%; transform: translate( -50% -50% ); pointer-events: all; cursor: pointer; justify-content: center; align-items: flex-start; border: 2px solid transparent;
 		.tag { opacity: 0; background-color: $paper; border: 1px solid $line; padding: 2px 10px; font-size: 18px; margin-top: -30px; white-space: nowrap; }

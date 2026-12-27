@@ -12,5 +12,13 @@ public static class CloudAssets
 		Cloud.Model( "facepunch.street_lamp_short" ),
 		Cloud.Model( "facepunch.terrace_houses_03" ),
 		Cloud.Model( "facepunch.beer_bottle" ),
+		Cloud.Model( "facepunch.vistatower01" ),
+		Cloud.Model( "facepunch.vistatower01a" ),
+		Cloud.Model( "facepunch.vistatower02" ),
+		Cloud.Model( "facepunch.vistatower03" ),
+		Cloud.Model( "facepunch.vistatower04" ),
+		Cloud.Model( "facepunch.vistaflat01" ),
+		Cloud.Model( "facepunch.vistaflat02" ),
+		Cloud.Model( "facepunch.vistaflat03" ),
 	};
 }

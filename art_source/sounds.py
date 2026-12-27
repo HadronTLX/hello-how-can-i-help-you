@@ -24,3 +24,9 @@ t = T(.25); save("paper", lp(r.normal(size=t.size), 5000)*np.sin(np.pi*t/.25)**2
 t = T(1.1); creak = np.sign(np.sin(2*np.pi*np.cumsum(150+110*np.sin(5*t))/R))*np.sin(np.pi*np.clip(t/.9, 0, 1))**2*.05
 save("door", lp(r.normal(size=t.size), 2600)*np.exp(-t*55)*3+lp(creak, 1500)*1.2+lp(r.normal(size=t.size), 420)*np.sin(np.pi*np.clip(t, 0, 1))**2*1.6, .5)
 t = T(1.2); save("can", lp(r.normal(size=t.size), 6000)*(np.exp(-t*70)*3+(t > .06)*np.exp(-np.maximum(t-.06, 0)*5)*.7)+np.sin(2*np.pi*(260+90*np.sin(38*t))*t)*(t > .6)*np.sin(np.pi*np.clip((t-.6)/.5, 0, 1))*.15, .5)
+for i in range(3):
+    t = T(.16); save(f"step{i}", lp(r.normal(size=t.size), 700+150*i)*np.exp(-t*34)+np.sin(2*np.pi*(78+9*i)*t)*np.exp(-t*40)*.5, .35)
+t = T(.9); x = np.zeros_like(t)
+for o in (.02, .22, .42): u = np.maximum(t-o, 0); x += (t > o)*(np.sin(2*np.pi*920*u)*np.exp(-u*42)+np.sin(2*np.pi*1730*u)*np.exp(-u*60)*.6)
+save("glassknock", x, .45)
+t = T(.5); save("lock", lp(r.normal(size=t.size), 4000)*(np.exp(-t*90)+(t > .17)*np.exp(-np.maximum(t-.17, 0)*70)), .5)

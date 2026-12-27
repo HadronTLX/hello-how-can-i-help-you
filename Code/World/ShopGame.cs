@@ -8,6 +8,8 @@ public sealed class ShopGame : Component
 
 	[Property] public CustomerVisual Customer { get; set; }
 	[Property] public CameraComponent Camera { get; set; }
+	[Property] public ShopPlayer Player { get; set; }
+	[Property] public CityLights City { get; set; }
 	[Property] public GameObject ItemRoot { get; set; }
 	/// <summary>Alles unter diesem Objekt mit dem Tag "shoplight" (Lichter, Leuchtröhren) wird gedimmt und flackert.</summary>
 	[Property] public GameObject RoomRoot { get; set; }
@@ -36,8 +38,17 @@ public sealed class ShopGame : Component
 	public TvLine Tv { get; private set; } = new( "static0", "", "" );
 	public readonly List<GameObject> Items = new();
 
-	enum Step { None, Arriving, Talking, Going, Closing }
-	Step step; TimeSince stepTime, phaseTime, lineTime, tvTime; TimeUntil flicker, bannerUntil;
+	/// <summary>Jemand steht draußen und wartet, dass die Tür aufgeht.</summary>
+	public bool SomeoneWaits => Phase == Phase.Day && step == Step.AtDoor;
+	/// <summary>Morgens, bevor die Tür aufgeschlossen ist.</summary>
+	public bool ShopClosed => Phase == Phase.Day && step == Step.Preparing;
+	public bool Walking => Player.IsValid() && !Player.AtCounter;
+	public bool Playing => Phase is Phase.Day or Phase.Night;
+	public bool BookOpen { get; set; }
+	public bool WatchingTv => Walking && Player.Aim == "tv";
+
+	enum Step { Preparing, None, Approaching, AtDoor, Arriving, Talking, Going, Closing }
+	Step step; TimeSince stepTime, phaseTime, lineTime, tvTime, knockTime; TimeUntil flicker, bannerUntil;
 	int index, tvSlot, lastBlip; float typed, light = 1, red; SoundHandle ambience; string ambienceName;
 	readonly Dictionary<Light, Color> lights = new(); readonly Dictionary<RoomBox, Color> tubes = new();
 
@@ -57,7 +68,7 @@ public sealed class ShopGame : Component
 	// ------------------------------------------------------------ Eingaben (UI)
 	public void NewGame( int? seed = null )
 	{
-		Run = new Run( seed ?? Game.Random.Int( 1, 1000000 ) ); Visit = null; ClearItems(); Customer.Hide(); BeginNight();
+		Run = new Run( seed ?? Game.Random.Int( 1, 1000000 ) ); Visit = null; ClearItems(); Customer.Hide(); BookOpen = false; Player.SitDown(); BeginNight();
 	}
 
 	public void Ask( CartItem item )
@@ -122,9 +133,59 @@ public sealed class ShopGame : Component
 		else if ( Run.Day > 0 ) Sfx.Play( "knock", .7f );
 	}
 
-	public void BackToTitle() { Run = null; Visit = null; Customer.Hide(); SetPhase( Phase.Title ); }
+	public void BackToTitle() { Run = null; BookOpen = false; Player.SitDown(); Visit = null; Customer.Hide(); SetPhase( Phase.Title ); }
 
 	// ------------------------------------------------------------ Ablauf
+	/// <summary>Tür benutzen: morgens aufschließen, sonst den wartenden Kunden hereinlassen. Geht auch per Türöffner an der Kasse.</summary>
+	public void UseDoor()
+	{
+		if ( ShopClosed ) { Sfx.Play( "lock", .8f ); Say( "", "", "Aufgeschlossen. Die Schicht beginnt." ); SetStep( Step.None ); return; }
+		if ( !SomeoneWaits ) return;
+		Customer.Enter(); Sfx.Play( "doorbell", .5f ); Say( "", "" ); SetStep( Step.Arriving );
+	}
+
+	/// <summary>Was E gerade tun würde; leer = nichts.</summary>
+	public string Prompt => !Walking || !Playing ? "" : Player.Aim switch
+	{
+		"door" => ShopClosed ? "Tür aufschließen und Schicht beginnen" : SomeoneWaits ? "Hereinlassen" : "",
+		"tv" => Player.Zoom ? "Wegsehen" : "Genauer hinsehen",
+		"window" => Player.Zoom ? "Wegsehen" : "Über die Stadt schauen",
+		"counter" => "An die Kasse",
+		"bed" when Phase == Phase.Night => CanSleep ? "Schlafen" : !NewsDone ? "Noch nicht müde. Die Nachrichten laufen noch." : "Erst an der Kasse über den Schutz entscheiden",
+		_ => "",
+	};
+
+	/// <summary>Kleiner Text zu dem, was man gerade ansieht.</summary>
+	public string Sight => !Walking || !Playing ? "" : Player.Aim switch
+	{
+		"door" => SomeoneWaits ? $"{Visit.Person.Name} wartet vor der Tür. {Visit.DoorNote}" : "Die Straße ist leer. Eine Laterne brennt.",
+		"window" => Run.Threat switch { < 25 => "Die Stadt leuchtet. Überall ist jemand zu Hause.", < 50 => "Einige Fenster bleiben heute dunkel.", < 75 => "Ganze Häuser sind schwarz. Niemand macht mehr Licht.", _ => "Kaum noch ein Fenster brennt. In einem winkt jemand." },
+		_ => "",
+	};
+
+	public string Goal => Phase switch
+	{
+		Phase.Day when ShopClosed => "Schließen Sie die Glastür auf, um die Schicht zu beginnen.",
+		Phase.Day when SomeoneWaits => "Jemand wartet vor der Tür.",
+		Phase.Day when CanAct && Walking => "An der Theke wartet Kundschaft.",
+		Phase.Night when !NewsDone => $"Im Fernsehen laufen die Nachrichten ({NewsIndex + 1}/{News.Count}). Zusehen ist freiwillig.",
+		Phase.Night when CanSleep => "Legen Sie sich schlafen.",
+		Phase.Night => "Entscheiden Sie an der Kasse über den Schutz.",
+		_ => "",
+	};
+
+	public void Interact()
+	{
+		if ( !Walking || !Playing ) return;
+		switch ( Player.Aim )
+		{
+			case "door": UseDoor(); break;
+			case "tv" or "window": Player.Zoom = !Player.Zoom; break;
+			case "counter": Player.SitDown(); break;
+			case "bed": GoToSleep(); break;
+		}
+	}
+
 	void Say( string who, string text, string note = "" ) { Speaker = who; Speech = text; Narration = note ?? ""; typed = 0; lastBlip = 0; }
 
 	void BeginNight()
@@ -135,12 +196,12 @@ public sealed class ShopGame : Component
 
 	void BeginDay()
 	{
-		Run.StartDay(); index = 0; SetPhase( Phase.Day ); Banner = $"TAG {Run.Day}"; bannerUntil = 3; Speech = ""; Narration = ""; Speaker = ""; Visit = null; SetStep( Step.None );
+		Run.StartDay(); index = 0; SetPhase( Phase.Day ); Banner = $"TAG {Run.Day}"; bannerUntil = 3; Speech = ""; Narration = ""; Speaker = ""; Visit = null; SetStep( Step.Preparing );
+		Player.SitDown(); Player.StandUp( new Vector3( 84, 136, 0 ), new Angles( 4, -25, 0 ) );
 	}
 
 	protected override void OnUpdate()
 	{
-		Mouse.Visibility = MouseVisibility.Visible;
 		if ( bannerUntil ) Banner = "";
 		TypeSpeech();
 		switch ( Phase )
@@ -159,10 +220,14 @@ public sealed class ShopGame : Component
 	{
 		switch ( step )
 		{
-			case Step.None when stepTime > (index == 0 ? 2.5f : .7f):
+			case Step.None when stepTime > (index == 0 ? 1.5f : .7f):
 				if ( index >= Run.Today.Count ) { Say( "", "", "Ladenschluss. Sie drehen das Schild um." ); SetStep( Step.Closing ); break; }
-				Visit = Run.Today[index++]; Customer.Enter( Visit.Person.Image( Visit.Look ) ); Sfx.Play( "doorbell", .5f ); Say( "", "" ); SetStep( Step.Arriving );
+				Visit = Run.Today[index++]; Customer.Approach( Visit.Person.Image( Visit.Look ) ); Say( "", "" ); SetStep( Step.Approaching );
 				break;
+			case Step.Approaching when Customer.State == CustomerVisual.Move.Waiting:
+				Say( "", "", "Jemand steht vor der Glastür." ); knockTime = 100; SetStep( Step.AtDoor );
+				break;
+			case Step.AtDoor when knockTime > 9: knockTime = 0; Sfx.Play( "glassknock", .6f, Game.Random.Float( .95f, 1.05f ) ); break;
 			case Step.Arriving when stepTime > CustomerVisual.EnterTime + .1f:
 				SpawnItems(); Say( Visit.Person.Name, Visit.Line, Visit.Note ); CanAct = true; SetStep( Step.Talking );
 				break;
@@ -209,10 +274,19 @@ public sealed class ShopGame : Component
 
 	void Keys()
 	{
+		if ( !Playing ) return;
+		if ( Input.Keyboard.Pressed( "tab" ) ) BookOpen = !BookOpen;
+		if ( Input.Keyboard.Pressed( "q" ) ) Drink();
+		if ( Walking )
+		{
+			if ( Input.Keyboard.Pressed( "e" ) || Input.Pressed( "attack1" ) ) Interact();
+			if ( WatchingTv && Input.Keyboard.Pressed( "space" ) ) NextNews();
+			return;
+		}
+		if ( Input.Keyboard.Pressed( "e" ) ) UseDoor();
 		if ( Input.Keyboard.Pressed( "1" ) ) Serve();
 		if ( Input.Keyboard.Pressed( "2" ) ) Report();
 		if ( Input.Keyboard.Pressed( "3" ) ) Talk();
-		if ( Input.Keyboard.Pressed( "e" ) ) Drink();
 		if ( Input.Keyboard.Pressed( "space" ) ) { if ( typed < Speech.Length ) typed = Speech.Length; else if ( TalkGoesOn ) Talk(); else NextNews(); }
 	}
 
@@ -231,9 +305,9 @@ public sealed class ShopGame : Component
 		foreach ( var (s, c) in tubes ) if ( s.IsValid() ) s.SetTint( new Color( c.r * mul.r, c.g * mul.g, c.b * mul.b, 1 ) );
 
 		var a = Phase == Phase.Day ? DayAngles : NightAngles;
-		var sway = new Angles( MathF.Sin( Time.Now * .6f ) * .25f, MathF.Sin( Time.Now * .43f ) * .35f, Run is { Wounded: true } ? MathF.Sin( Time.Now * .8f ) * 1.2f : 0 );
-		Camera.WorldRotation = Rotation.Slerp( Camera.WorldRotation, a + sway, Time.Delta * 2 );
-		Camera.FieldOfView = MathX.Lerp( Camera.FieldOfView, Phase == Phase.Day ? 70 : 52, Time.Delta * 1.5f );
+		Player.Avoid = Customer.State is CustomerVisual.Move.Entering or CustomerVisual.Move.Leaving or CustomerVisual.Move.Standing ? Customer.Sprite.WorldPosition.WithZ( 0 ) : null;
+		Player.Tick( Playing && !(BookOpen && Player.AtCounter), a, Phase == Phase.Day ? 70 : 52, Run is { Wounded: true } ? MathF.Sin( Time.Now * .8f ) * 1.2f : 0 );
+		if ( City.IsValid() ) City.SetLit( Run is null ? 1 : 1.12f - Run.Threat / 85f );
 
 		var want = Phase == Phase.Day ? "hum" : "night";
 		if ( ambience is null || ambience.IsStopped || ambienceName != want ) { ambience?.Stop( 1 ); ambience = Sfx.Play( want, .5f ); ambienceName = want; }

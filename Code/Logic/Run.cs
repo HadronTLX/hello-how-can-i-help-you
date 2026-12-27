@@ -9,7 +9,9 @@ public sealed class CartItem { public Product Product; public string Answer; pub
 public sealed class Visit
 {
 	public Person Person; public Behaviour Behaviour; public bool Walker => Behaviour == Behaviour.Skinwalker;
-	public List<CartItem> Cart = new(); public string Look = "base", Line, Note; public Sign? Sign;
+	public List<CartItem> Cart = new(); public string Look = "base", Line, Note;
+	/// <summary>Was man sieht, wenn man die Person draußen durch die Glastür beobachtet.</summary>
+	public string DoorNote = ""; public Sign? Sign;
 	public int Tip; public Outcome Outcome;
 	public Mood Mood; public bool Talked;
 	/// <summary>So viele kurze Nachfragen lässt die Person zu.</summary>
@@ -83,7 +85,7 @@ public sealed class Run
 		evil.AddRange( cast.Where( x => x.Kind != PersonKind.Regular ).Take( Math.Max( 0, walkers - evil.Count ) ) );
 		foreach ( var s in cast.Where( x => x.Kind != PersonKind.Regular ) ) strangerSeen[s.Id] = strangerSeen.GetValueOrDefault( s.Id ) + 1;
 		Today = cast.OrderBy( _ => rng.Next() ).Select( x => evil.Contains( x ) ? MakeWalker( x ) : MakeHuman( x ) ).ToList();
-		foreach ( var v in Today ) { var r = rng.NextDouble() + (v.Person.Chatty - .5) * .8; v.Mood = r < .3 ? Mood.Hurry : r < .68 ? Mood.Normal : Mood.Chatty; }
+		foreach ( var v in Today ) { var r = rng.NextDouble() + (v.Person.Chatty - .5) * .8; v.DoorNote = Pick( v.Walker && Chance( .5 ) ? People.WalkerDoorNotes : People.DoorNotes ); v.Mood = r < .3 ? Mood.Hurry : r < .68 ? Mood.Normal : Mood.Chatty; }
 	}
 
 	CartItem Item( string id, string answer ) => new() { Product = Catalog.Get( id ), Answer = answer };
