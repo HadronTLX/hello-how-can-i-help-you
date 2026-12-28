@@ -42,9 +42,10 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 - `Code/Logic/GuardTalk.cs`: Uwe, der Wachmann
 - `Code/World/TrainRide.cs`: das Ende im Zug
 - `Code/Logic/Town.cs`: Adressen, letzte Worte und Häuser aller Bewohner, Texte zur Untersuchung
-- `Code/Logic/Trouble.cs`: Laptop-Angebote und Spiegeltexte (Ereignisse stehen in `Run.cs`)
+- `Code/Logic/Trouble.cs`: Laptop-Angebote und Spiegeltexte (Ereignisse stehen in `Run.Trouble.cs`)
 - `Code/Logic/Catalog.cs`: Produkte, Werbung, Anzeichen, Tage
-- `Code/Logic/Run.cs`: Regeln, Preise, Energie
+- `Code/Logic/Run.cs`: Spielstand und Tagesbeginn. Die Regeln stehen nach Thema in `Run.Customers.cs`, `Run.Talk.cs`, `Run.Nerves.cs`, `Run.Money.cs`, `Run.Trouble.cs`, `Run.Cat.cs`, `Run.Larry.cs`, `Run.Night.cs` und `Run.News.cs`
+- `Code/Logic/Visit.cs`: ein Kunde an der Kasse
 - `Assets/textures`: PNGs von Kunden, Produkten und TV (gleicher Dateiname = sofort ausgetauscht)
 - `art_source`: Python-Skripte, die PNGs und Sounds erzeugen
 
