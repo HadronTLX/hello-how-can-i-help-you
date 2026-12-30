@@ -11,20 +11,27 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 
 ## Steuerung
 
-| Taste | Aktion |
-|---|---|
-| WASD, Maus | laufen und umsehen (an der Kasse: aufstehen) |
-| E | benutzen: Tür aufschließen, Kasse, Fernseher, Fenster, Spiegel, Laptop, Herd, kleiner Fernseher, Bett |
-| Tab | Notizbuch |
-| Ware anklicken | nachfragen (kostet Geduld) |
-| 1 | abkassieren |
-| 2 | melden |
-| 3 | reden: vier Fragen zur Wahl (kostet Geduld) |
-| 4 | untersuchen: Augen, Zähne, Haare, Haut (2 Energie), dann Maustaste gedrückt halten |
-| Q | Koingstrong trinken (kostet Geld, gibt 4 Energie) |
-| Leertaste | weiter |
-| 1 bis 6 | nachts und morgens an der Glastür: Fragen stellen, entscheiden |
-| linke Maustaste | benutzen, im Albtraum schießen und wenn nachts jemand hereinkommt |
+| Aktion | Tastatur und Maus | Controller |
+|---|---|---|
+| laufen, an der Kasse aufstehen | WASD | linker Stick |
+| umsehen | Maus | rechter Stick |
+| benutzen, weiter | E, Leertaste | A |
+| zurück | E | B |
+| auswählen | Mausklick, 1 bis 6 | Steuerkreuz und A |
+| nach einer Ware fragen (kostet Geduld) | Ware anklicken | Steuerkreuz und A |
+| abkassieren | 1 | X |
+| melden | 2 | RB gedrückt halten |
+| reden: vier Fragen zur Wahl (kostet Geduld) | 3 | Y |
+| untersuchen (2 Energie), dann gedrückt halten | 4, dann Maustaste | LB, dann A |
+| Koingstrong trinken (kostet Geld, gibt 4 Energie) | Q | LT |
+| Notizbuch | Tab | View |
+| schießen | linke Maustaste | RT |
+| Pause, Einstellungen | Esc | Menü |
+
+## Eigene exe
+
+Im s&box-Editor: Project, Export. Symbol: `art_source/icon.ico`, Startbild: `art_source/startup.png` (beide aus `art_source/exe_art.py`). Der Ordner `Exports` kommt nicht ins Repository.
+**Nicht weitergeben:** Laut [Facepunch](https://sbox.game/dev/doc/exporting/) braucht man vor dem Verteilen eine Freigabe von Valve und eine Lizenz von Facepunch. Freunde spielen über den s&box-Editor.
 
 ## Ändern
 
@@ -35,6 +42,8 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 - `Code/Logic/Agent.cs`: der Mann im schwarzen Anzug (Tag 1 und Tag 7)
 - `Code/Logic/Lore.cs`: die Wahrheit in 20 Fundstücken, Begegnungen mit Doppelgängern, Geschichten der Überlebenden, der Film
 - `Code/Logic/Nature.cs`: wer Fragen mag, wer Ruhe will, und was dann im Notizbuch steht
+- `Code/World/GameMenu.cs`, `Code/UI/MenuView.razor`: Vorspann, Hauptmenü, Pause, Einstellungen
+- `Code/World/Controls.cs`, `Code/UI/PadNav.cs`: Controller
 - `Code/World/NightMood.cs`: Aufwachen um 3:17, Dunst und Licht
 - `Code/World/StairsHaunt.cs`: die langen Treppen in der Nacht
 - `Code/Logic/Gisela.cs`: Gisela, die Katze

@@ -29,6 +29,7 @@ public sealed class ShopGame : Component
 	[Property] public Angles NightAngles { get; set; } = new( 2, -15, 0 );
 
 	public Phase Phase { get; private set; } = Phase.Title;
+	public GameMenu Menu { get; private set; }
 	public Run Run { get; private set; }
 	public Visit Visit { get; private set; }
 	public bool CanAct { get; private set; }
@@ -67,10 +68,11 @@ public sealed class ShopGame : Component
 	int index, tvSlot, lastBlip; float typed, light = 1, red; SoundHandle ambience; string ambienceName;
 	readonly Dictionary<Light, Color> lights = new(); readonly Dictionary<RoomBox, Color> tubes = new();
 
-	protected override void OnAwake() => Current = this;
+	protected override void OnAwake() { Current = this; Menu = new GameMenu( this ); GameSettings.Current.Apply(); Input.EnableVirtualCursor = false; }
 	protected override void OnDestroy() { ambience?.Stop(); if ( Current == this ) Current = null; }
 	protected override void OnStart()
 	{
+		Substitutes.Apply( Scene );
 		foreach ( var l in RoomRoot.Components.GetAll<Light>( FindMode.EverythingInSelfAndDescendants ).Where( x => x.Tags.Has( "shoplight" ) ) ) lights[l] = l.LightColor;
 		foreach ( var t in RoomRoot.Components.GetAll<RoomBox>( FindMode.EverythingInSelfAndDescendants ).Where( x => x.Tags.Has( "shoplight" ) ) ) tubes[t] = t.Tint;
 		if ( Run is not null ) return; // schon beim Laden gestartet
@@ -84,12 +86,12 @@ public sealed class ShopGame : Component
 	// ------------------------------------------------------------ Eingaben (UI)
 	public void NewGame( int? seed = null )
 	{
-		Run = new Run( seed ?? Game.Random.Int( 1, 1000000 ) ); Visit = null; ClearItems(); Customer.Hide(); ClosePanels(); Visitor.End(); Coworker.Away(); Player.SitDown(); done = 0; Shelf.Refill(); Train.End(); BeginDay();
+		Run = new Run( seed ?? Game.Random.Int( 1, 1000000 ) ); Visit = null; ClearItems(); Customer.Hide(); ClosePanels(); Visitor.End(); Coworker.Away(); Player.SitDown(); done = 0; Shelf.Refill(); Train.End(); Menu.SkipIntro(); Menu.Close(); BeginDay();
 	}
 
 	void ClosePanels() { BookOpen = false; ReadingLetter = false; LaptopOpen = false; TalkMenu = false; StopInspect(); Trouble = null; TroubleResult = ""; }
 	/// <summary>Verdeckt gerade etwas den Bildschirm, sodass man nicht laufen kann?</summary>
-	bool Covered => LaptopOpen || ReadingLetter || Trouble is not null || (BookOpen && Player.AtCounter);
+	bool Covered => Menu.Open || LaptopOpen || ReadingLetter || Trouble is not null || (BookOpen && Player.AtCounter);
 
 	public void Ask( CartItem item )
 	{
@@ -106,7 +108,7 @@ public sealed class ShopGame : Component
 	{
 		if ( !CanAct || InspectMode ) return;
 		if ( TalkGoesOn ) { Say( Visit.Person.Name, talk[++talkIndex] ); return; }
-		TalkMenu = !TalkMenu;
+		TalkMenu = !TalkMenu; PadNav.Clear();
 	}
 	public void Talk( Topic t )
 	{
@@ -164,11 +166,11 @@ public sealed class ShopGame : Component
 		if ( !InspectMode ) { Player.Lean = 0; return; }
 		if ( !CanAct || Player.IsValid() && !Player.AtCounter ) { StopInspect(); return; }
 		Player.Lean = 1; if ( Looking is not { } p || Revealed ) return;
-		var hold = Holding || Input.Keyboard.Down( "space" ); Closeness = MathX.Clamp( Closeness + Time.Delta * (hold ? .42f : -.7f), 0, 1 );
-		if ( Closeness > .02f && sinceBeat > MathX.Lerp( 1.15f, .5f, Closeness ) ) { sinceBeat = 0; Sfx.Play( "heart", .35f + Closeness * .6f ); }
+		var hold = Holding || Input.Keyboard.Down( "space" ) || Controls.HoldCloser; Closeness = MathX.Clamp( Closeness + Time.Delta * (hold ? .42f : -.7f), 0, 1 );
+		if ( Closeness > .02f && sinceBeat > MathX.Lerp( 1.15f, .5f, Closeness ) ) { sinceBeat = 0; Sfx.Play( "heart", .35f + Closeness * .6f ); Controls.Rumble( .15f + Closeness * .35f, 90 ); }
 		if ( Closeness < 1 ) return;
 		var name = Visit.Person.Id; RevealedWrong = Run.Inspect( Visit, p, out wasAngry ); RevealText = Game.Random.FromArray( RevealedWrong ? Inspection.Wrong[(int)p] : Inspection.Fine[(int)p] ); Revealed = true; SinceReveal = 0; CloseImage = $"textures/closeup/{name}_{Inspection.Keys[(int)p]}_{(RevealedWrong ? "bad" : "ok")}.png";
-		if ( RevealedWrong ) { Sfx.Play( "stinger", .75f, Game.Random.Float( .8f, .95f ) ); flicker = .4f; }
+		if ( RevealedWrong ) { Sfx.Play( "stinger", .75f, Game.Random.Float( .8f, .95f ) ); flicker = .4f; Controls.Rumble( .9f, 300 ); }
 	}
 	public string CloseImage { get; private set; } = "";
 
@@ -273,7 +275,7 @@ public sealed class ShopGame : Component
 		NewGame( 7 ); Run.SkipTo( day, true ); Coworker.Away(); Run.CloseShop(); BeginNight(); BuySecurity( global::Run.Protection[2] ); Decide(); GoToSleep(); Run.ForceVisit(); SleepText = ""; Banner = ""; reviewing = true;
 	}
 
-	public void BackToTitle() { Train.End(); reviewing = false; Run = null; Player.SitDown(); ClosePanels(); Cat.Enabled = false; Visitor.End(); Coworker.Away(); Player.SitDown(); Visit = null; Customer.Hide(); SetPhase( Phase.Title ); }
+	public void BackToTitle() { Train.End(); reviewing = false; Run = null; Player.SitDown(); ClosePanels(); Cat.Enabled = false; Visitor.End(); Coworker.Away(); Player.SitDown(); Visit = null; Customer.Hide(); SetPhase( Phase.Title ); Menu.Title(); }
 
 	// ------------------------------------------------------------ Ablauf
 	/// <summary>Glastür: morgens einmal aufschließen, danach kommt die Kundschaft von selbst. Nachts steht vielleicht Er davor.</summary>
@@ -450,6 +452,9 @@ public sealed class ShopGame : Component
 
 	protected override void OnUpdate()
 	{
+		if ( Phase == Phase.Title ) { Menu.Update(); UpdateTitle(); }
+		if ( Input.EscapePressed && (Playing || Menu.Open || Phase == Phase.Epilogue) && Phase != Phase.Ending ) { Input.EscapePressed = false; if ( Menu.Intro ) Menu.SkipIntro(); else Menu.Toggle(); }
+		if ( Menu.Paused ) { Mouse.Visibility = MouseVisibility.Visible; PadKeys(); return; }
 		if ( bannerUntil ) Banner = "";
 		TypeSpeech();
 		switch ( Phase )
@@ -464,7 +469,7 @@ public sealed class ShopGame : Component
 				break;
 			case Phase.Title or Phase.Ending or Phase.Visit or Phase.Dream: if ( tvTime > .12f ) { tvTime = 0; Tv = new( $"static{tvSlot++ % 3}", "", "" ); } break;
 		}
-		UpdateLook(); Keys();
+		UpdateLook(); PadKeys(); Keys();
 	}
 
 	void UpdateDay()
@@ -543,6 +548,68 @@ public sealed class ShopGame : Component
 	}
 	void ClearItems() { foreach ( var i in Items ) i.Destroy(); Items.Clear(); }
 
+	// ---- Titelbild: Draußen vor der Glastür steht jemand. Jedes Mal, wenn das Licht ausgeht, jemand anderes.
+	[Property] public Angles TitleAngles { get; set; } = new( 3, 37, 0 );
+	/// <summary>Auf sehr breiten Bildschirmen weiter, damit das Gesicht an der Tür nicht abgeschnitten wird.</summary>
+	static float TitleFov => 2 * MathF.Atan( .488f * MathF.Max( 1, Screen.Width / MathF.Max( 1, Screen.Height ) / 1.778f ) ).RadianToDegree();
+	TimeUntil titleNext; bool titleTrue;
+	void UpdateTitle()
+	{
+		if ( Menu.Intro || !titleNext ) return;
+		var was = Customer.State != CustomerVisual.Move.Away; titleNext = Game.Random.Float( 6, 11 ); flicker = .35f; Sfx.Play( "buzz", .2f );
+		if ( was && !titleTrue && Game.Random.Float() < .35f ) { titleTrue = true; titleNext = .4f; Customer.Show( titlePerson.Image( "true" ) ); return; }
+		titleTrue = false; if ( was && Game.Random.Float() < .3f ) { Customer.Hide(); titleNext = 3; return; }
+		titlePerson = Game.Random.FromArray( People.All ); Customer.WaitOutside( titlePerson.Image( "base" ) );
+	}
+	Person titlePerson;
+
+	/// <summary>Wie weit die Meldetaste schon gehalten ist, 0 bis 1.</summary>
+	public float ReportHold { get; private set; } bool reportSpent;
+	/// <summary>Alles, was nur der Controller tut. Schießen, Laufen und Umsehen laufen über die normalen Aktionen.</summary>
+	void PadKeys()
+	{
+		if ( !Controls.Pad ) { PadNav.Clear(); ReportHold = 0; return; }
+		bool a = Controls.A, b = Controls.B, book = Controls.Back;
+		if ( Menu.Intro ) { if ( a || b || Controls.Start ) Menu.SkipIntro(); return; }
+		if ( Controls.Start && Phase != Phase.Ending && Phase != Phase.Sleeping && Phase != Phase.Title ) { Menu.Toggle(); return; }
+		if ( Menu.Open || Phase == Phase.Ending ) { PadNav.Move( true, Menu.Open || SincePhase > 1.5f ); if ( a ) PadNav.Click(); else if ( b ) Menu.Back(); return; }
+		if ( Phase == Phase.Epilogue ) { if ( a && SpeechDone ) Train.Next(); return; }
+		if ( !Playing ) return;
+		if ( ReadingLetter ) { if ( a || b || book ) ReadLetter( false ); return; }
+		if ( LaptopOpen ) { PadNav.Move( true ); if ( a ) PadNav.Click(); else if ( b || book ) ToggleLaptop(); return; }
+		if ( Trouble is not null ) { if ( TroubleResult.Length > 0 ) { if ( a ) EndTrouble(); return; } PadNav.Move( true ); if ( a ) PadNav.Click(); return; }
+		if ( AgentHere ) { if ( a ) NextAgent(); return; }
+		if ( InAftermath ) { if ( a ) EndAftermath(); return; }
+		if ( BookOpen ) { PadNav.Scroll( Player.AtCounter ? Controls.Look.y + Controls.Direction( true ).y : Controls.Direction( false ).y ); if ( b || book ) BookOpen = false; else if ( Controls.Y && Run.Briefed ) ReadLetter( true ); return; }
+		if ( InspectMode )
+		{
+			if ( Looking is not null ) { if ( b || a && Revealed ) EndLook(); return; }
+			PadNav.Move( true, true ); if ( a ) PadNav.Click(); else if ( b ) ToggleInspect(); return;
+		}
+		if ( Visitor.CanShoot || Phase == Phase.Dream ) return;   // schießen: rechter Abzug
+		if ( Phase == Phase.Visit && Visitor.State != NightVisitor.Step.Knocking )
+		{
+			PadNav.Move( false ); if ( !a ) return;
+			if ( PadNav.Has ) PadNav.Click(); else if ( !SpeechDone ) typed = Speech.Length; else Visitor.Next(); return;
+		}
+		if ( Coworker.Talking ) { if ( a ) { if ( !SpeechDone ) typed = Speech.Length; else Coworker.Talk(); } return; }
+		if ( book ) { BookOpen = true; return; }
+		if ( Controls.LT ) Drink();
+		if ( Walking )
+		{
+			PadNav.Move( false ); if ( a ) { if ( PadNav.Has ) PadNav.Click(); else Interact(); }
+			if ( Controls.X && WatchingTv ) NextNews(); return;
+		}
+		// an der Kasse
+		if ( ShopClosed ) { if ( a ) UseDoor(); return; }
+		PadNav.Move( false, TalkMenu ); if ( b ) { if ( TalkMenu ) TalkMenu = false; PadNav.Clear(); return; }
+		if ( a ) { if ( PadNav.Has ) PadNav.Click(); else if ( !SpeechDone ) typed = Speech.Length; else if ( TalkGoesOn ) Talk(); else NextNews(); return; }
+		if ( !Controls.HoldReport || !CanAct || TalkMenu || !Run.Briefed ) { ReportHold = 0; if ( !Controls.HoldReport ) reportSpent = false; }
+		else if ( !reportSpent ) { ReportHold += Time.Delta / .8f; if ( ReportHold >= 1 ) { ReportHold = 0; reportSpent = true; Controls.Rumble( .8f, 350 ); Report(); return; } }
+		if ( TalkMenu ) return;
+		if ( Controls.X ) Serve(); else if ( Controls.Y ) Talk(); else if ( Controls.LB ) ToggleInspect();
+	}
+
 	void Keys()
 	{
 		if ( Phase == Phase.Epilogue && (Input.Keyboard.Pressed( "space" ) || Input.Keyboard.Pressed( "e" ) || Input.Pressed( "attack1" )) ) { if ( SpeechDone ) Train.Next(); return; }
@@ -589,7 +656,7 @@ public sealed class ShopGame : Component
 	void UpdateLook()
 	{
 		// Licht: Tag = Neon mit seltenem Flackern, Nacht = nur Fernseher
-		var target = Phase == Phase.Day ? 1f : Phase == Phase.Night ? .22f : Phase is Phase.Visit or Phase.Cat ? .055f : Phase == Phase.Dream ? .05f : .12f;
+		var target = Phase == Phase.Day ? 1f : Phase == Phase.Night ? .22f : Phase is Phase.Visit or Phase.Cat ? .055f : Phase == Phase.Dream ? .05f : Phase == Phase.Title ? .3f : .12f;
 		light = MathX.Lerp( light, target, Time.Delta * 2 );
 		if ( Phase == Phase.Day && flicker && Game.Random.Float() < Time.Delta * (.04f + Run.Threat * .0015f) ) flicker = .25f;
 		var l = light * (!flicker && Game.Random.Float() < .5f ? .35f : 1);
@@ -601,13 +668,13 @@ public sealed class ShopGame : Component
 		foreach ( var (s, c) in lights ) if ( s.IsValid() ) s.LightColor = new Color( c.r * mul.r, c.g * mul.g, c.b * mul.b, 1 );
 		foreach ( var (s, c) in tubes ) if ( s.IsValid() ) s.SetTint( new Color( c.r * mul.r, c.g * mul.g, c.b * mul.b, 1 ) );
 
-		var a = InspectMode ? new Angles( 1, 8.2f, 0 ) : Phase == Phase.Day ? DayAngles : NightAngles;
+		var a = Phase == Phase.Title ? TitleAngles : InspectMode ? new Angles( 1, 8.2f, 0 ) : Phase == Phase.Day ? DayAngles : NightAngles;
 		Player.Avoid = Customer.State is CustomerVisual.Move.Entering or CustomerVisual.Move.Leaving or CustomerVisual.Move.Standing ? Customer.Sprite.WorldPosition.WithZ( 0 ) : null;
 		Player.MoveTarget( "coworker", Coworker.State is CoworkerActor.Step.Teaching or CoworkerActor.Step.Inside ? Coworker.Position + Vector3.Up * 16 : new Vector3( 0, 0, -9999 ) );
 		Player.MoveTarget( "door", Phase == Phase.Cat && !catLeft ? new Vector3( 0, 0, -9999 ) : new Vector3( 184, 88, 52 ) );   // sonst verdeckt die Tür die Katze
 		Player.MoveTarget( "cat", Phase == Phase.Cat && !catLeft ? new Vector3( 192, 86, 36 ) : Phase == Phase.Night && House.OnBed ? House.Position + Vector3.Up * 8 : new Vector3( 0, 0, -9999 ) ); if ( Phase != Phase.Cat && Cat.IsValid() ) Cat.Enabled = false;
 		if ( Phase == Phase.Epilogue || Phase == Phase.Ending && Train.Riding ) { Mouse.Visibility = MouseVisibility.Visible; ambience?.Stop( 1 ); ambience = null; return; }
-		Player.Tick( Playing && !Covered && !InspectMode, a, InspectMode ? 27 : Phase == Phase.Day ? 70 : 52, Run is { Wounded: true } ? MathF.Sin( Time.Now * .8f ) * 1.2f : 0 );
+		Player.Tick( Playing && !Covered && !InspectMode, a, Phase == Phase.Title ? TitleFov : InspectMode ? 27 : Phase == Phase.Day ? 70 : 52, Run is { Wounded: true } ? MathF.Sin( Time.Now * .8f ) * 1.2f : 0 );
 		if ( City.IsValid() ) City.SetLit( Run is null ? 1 : 1.05f - Run.Decay );
 
 		var want = Phase == Phase.Day ? "hum" : "night";

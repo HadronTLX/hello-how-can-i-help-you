@@ -13,14 +13,16 @@ Hud {
 		&.off { opacity: 0.35; }
 	}
 	.cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: all; }
-	.title { background-color: rgba( 5, 6, 5, 0.72 ); } .black { background-color: black; } .end { background-color: rgba( 6, 3, 3, 0.8 ); } .endpic { background-size: cover; background-position: center; image-rendering: point; } .blind { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-color: black; }
+	.black { background-color: black; } .end { background-color: rgba( 6, 3, 3, 0.8 ); } .endpic { background-size: cover; background-position: center; image-rendering: point; } .blind { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-color: black; }
 	.logo { font-size: 84px; font-weight: 900; letter-spacing: 6px; text-align: center; }
 	.sub { font-size: 28px; color: $dim; max-width: 1100px; text-align: center; }
 	.sleep { font-size: 36px; color: $dim; max-width: 1100px; text-align: center; }
 	.stats { flex-direction: column; align-items: center; gap: 6px; margin-top: 20px; font-size: 24px; }
 
 	.top { position: absolute; left: 32px; top: 24px; flex-direction: row; align-items: center; gap: 26px; background-color: rgba( 12, 11, 8, 0.8 ); padding: 10px 20px; border: 2px solid $line; }
-	.review-row { flex-direction: row; gap: 14px; align-items: center; font-size: 19px; color: $dim; }
+	.padframe { position: absolute; border: 4px solid #ffd95a; pointer-events: none; }
+	&.pad .hotspot .tag { opacity: 1; }
+	.hold { position: absolute; left: 0; top: 0; height: 100%; background-color: $red; }
 	.asleep { opacity: 0; }
 	.money { color: #d9c46a; font-weight: 800; } .wound { color: #e2604e; font-weight: 800; }
 

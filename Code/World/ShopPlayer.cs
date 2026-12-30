@@ -29,7 +29,7 @@ public sealed class ShopPlayer : Component
 	public float Lying { get; set; }
 	Vector2 drift;
 	/// <summary>Maus als Abstand zur Bildmitte, je -1 bis 1.</summary>
-	public static Vector2 MouseOffset() => Screen.Width < 1 ? default : new Vector2( MathX.Clamp( Mouse.Position.x / Screen.Width * 2 - 1, -1, 1 ), MathX.Clamp( Mouse.Position.y / Screen.Height * 2 - 1, -1, 1 ) );
+	public static Vector2 MouseOffset() => Controls.Pad ? Controls.Look : Screen.Width < 1 ? default : new Vector2( MathX.Clamp( Mouse.Position.x / Screen.Width * 2 - 1, -1, 1 ), MathX.Clamp( Mouse.Position.y / Screen.Height * 2 - 1, -1, 1 ) );
 	/// <summary>Geht man gerade die langen Treppen der Nacht hinunter?</summary>
 	public bool Endless { get; set; }
 	/// <summary>Langsames Schwanken von außen: Winkel, Versatz, Blickweite.</summary>
@@ -132,7 +132,7 @@ public sealed class ShopPlayer : Component
 		Mouse.Visibility = free ? MouseVisibility.Hidden : MouseVisibility.Visible;
 		if ( free )
 		{
-			var l = Look + Input.AnalogLook * (Zoom ? .4f : 1); Look = new Angles( MathX.Clamp( l.pitch, -80, 80 ), l.yaw, 0 );
+			var l = Look + Input.AnalogLook * GameSettings.Current.Look * (Zoom ? .4f : 1); Look = new Angles( MathX.Clamp( l.pitch, -80, 80 ), l.yaw, 0 );
 			var move = Input.AnalogMove; if ( move.Length > .1f ) Zoom = false;
 			Walk( Lying > .05f ? 0 : move, Time.Delta );
 		}

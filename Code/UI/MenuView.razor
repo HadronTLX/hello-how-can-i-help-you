@@ -1,0 +1,103 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits Panel
+@* Vorspann, Hauptmenü, Pause, Einstellungen. Der Zustand steht in GameMenu. *@
+<root class="@(M is null || !M.Open ? "" : M.Paused ? "paused" : "front")">
+	@if ( M is null || !M.Open ) { return; }
+	@if ( M.Intro )
+	{
+		<div class="intro" onclick=@M.SkipIntro>
+			<label class="line">@M.IntroText</label>
+			<label class="note" style="opacity: @(M.IntroNote ? 1 : 0)">Noch mal. Freundlicher.</label>
+		</div>
+		return;
+	}
+	<div class="menu">
+		@if ( M.Page == MenuPage.Main )
+		{
+			<label class="logo">HELLO,</label><label class="logo">HOW CAN I</label><label class="logo">HELP YOU</label>
+			<label class="sub">Jeder kauft ein. Nicht jeder ist jemand.</label>
+			<div class="list">
+				<div class="btn" onclick=@(() => G.NewGame())>Schicht beginnen</div>
+				<div class="btn" onclick=@(() => M.Go( MenuPage.Settings ))>Einstellungen</div>
+				<div class="btn" onclick=@(() => M.Go( MenuPage.Controls ))>Steuerung</div>
+				<div class="btn" onclick=@Game.Close>Beenden</div>
+			</div>
+			@if ( G.Review ) { <div class="review-row"><label>Nur ansehen:</label>@foreach ( var d in new[] { 1, 3, 8 } ) { <div class="btn small" onclick=@(() => G.ReviewNight( d ))>@($"Nacht {d}")</div> }</div> }
+		}
+		else if ( M.Page == MenuPage.Pause )
+		{
+			<label class="logo">PAUSE</label>
+			<label class="sub">@(G.Run is null ? "" : $"Tag {G.Run.Day}. Draußen wartet jemand. Er hat Zeit.")</label>
+			<div class="list">
+				<div class="btn" onclick=@M.Close>Weiterspielen</div>
+				<div class="btn" onclick=@(() => M.Go( MenuPage.Settings ))>Einstellungen</div>
+				<div class="btn" onclick=@(() => M.Go( MenuPage.Controls ))>Steuerung</div>
+				<div class="btn" onclick=@(() => M.Go( MenuPage.Leave ))>Zum Hauptmenü</div>
+			</div>
+		}
+		else if ( M.Page == MenuPage.Leave )
+		{
+			<label class="logo">SCHICHT ABBRECHEN?</label>
+			<label class="sub">Das Spiel wird nicht gespeichert. Alles, was Sie wissen, ist dann weg.</label>
+			<div class="list">
+				<div class="btn" onclick=@M.Back>Hierbleiben</div>
+				<div class="btn" onclick=@G.BackToTitle>Zum Hauptmenü</div>
+			</div>
+		}
+		else if ( M.Page == MenuPage.Settings )
+		{
+			<label class="logo">EINSTELLUNGEN</label>
+			<div class="list wide">
+				<div class="set"><label class="n">Lautstärke</label><div class="btn small" onclick=@(() => Volume( -1 ))>-</div><label class="v">@S.Volume</label><div class="btn small" onclick=@(() => Volume( 1 ))>+</div></div>
+				<div class="set"><label class="n">Umsehen: Tempo</label><div class="btn small" onclick=@(() => Speed( -1 ))>-</div><label class="v">@S.LookSpeed</label><div class="btn small" onclick=@(() => Speed( 1 ))>+</div></div>
+				<div class="set"><label class="n">Controller vibriert</label><div class="btn small two" onclick=@Rumble>@(S.Rumble ? "Ja" : "Nein")</div></div>
+				@if ( WindowText.Length > 0 ) { <div class="set"><label class="n">Bild</label><div class="btn small two" onclick=@SwitchWindow>@WindowText</div></div> }
+				<div class="btn" onclick=@M.Back>@($"Zurück ({Controls.Name( "Esc", "B" )})")</div>
+			</div>
+		}
+		else if ( M.Page == MenuPage.Controls )
+		{
+			<label class="logo">STEUERUNG</label>
+			<div class="keys">
+				<div class="line head"><label class="n"></label><label class="k">Tastatur</label><label class="k">Controller</label></div>
+				@foreach ( var (what, key, pad) in Keys ) { <div class="line"><label class="n">@what</label><label class="k">@key</label><label class="k">@pad</label></div> }
+			</div>
+			<div class="list"><div class="btn" onclick=@M.Back>@($"Zurück ({Controls.Name( "Esc", "B" )})")</div></div>
+		}
+	</div>
+	@if ( !M.Paused && M.Black > 0 ) { <div class="black" style="opacity: @(M.Black.ToString( "0.00", System.Globalization.CultureInfo.InvariantCulture ))"></div> }
+</root>
+@code
+{
+	ShopGame G => ShopGame.Current;
+	GameMenu M => G?.Menu;
+	GameSettings S => GameSettings.Current;
+
+	void Volume( int d ) { S.Volume = Math.Clamp( S.Volume + d, 0, 10 ); S.Save(); Sfx.Play( "beep", .5f ); }
+	void Speed( int d ) { S.LookSpeed = Math.Clamp( S.LookSpeed + d, 1, 9 ); S.Save(); }
+	void Rumble() { S.Rumble = !S.Rumble; S.Save(); Controls.Rumble( .6f, 200 ); }
+
+	string WindowText => GameSettings.WindowText;
+	void SwitchWindow() => GameSettings.SwitchWindow();
+
+	static readonly (string, string, string)[] Keys =
+	{
+		("Laufen, an der Kasse aufstehen", "WASD", "linker Stick"),
+		("Umsehen", "Maus", "rechter Stick"),
+		("Benutzen, weiter", "E, Leertaste", "A"),
+		("Zurück", "E", "B"),
+		("Auswählen", "Mausklick, 1 bis 6", "Steuerkreuz und A"),
+		("Nach einer Ware fragen", "Ware anklicken", "Steuerkreuz und A"),
+		("Abkassieren", "1", "X"),
+		("Melden", "2", "RB halten"),
+		("Reden", "3", "Y"),
+		("Untersuchen", "4", "LB"),
+		("Koingstrong trinken", "Q", "LT"),
+		("Notizbuch", "Tab", "View"),
+		("Schießen", "linke Maustaste", "RT"),
+		("Pause", "Esc", "Menü"),
+	};
+
+	protected override int BuildHash() => HashCode.Combine( RealTime.Now );
+}

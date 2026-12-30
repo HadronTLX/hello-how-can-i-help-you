@@ -1,27 +1,17 @@
 @using Sandbox;
 @using Sandbox.UI;
 @inherits PanelComponent
-<root>
+<root class="@(Controls.Pad ? "pad" : "")">
 	@if ( G is null ) { return; }
 
-	@if ( G.Phase == Phase.Title )
-	{
-		<div class="cover title">
-			<label class="logo">HELLO, HOW CAN I HELP YOU</label>
-			<label class="sub">Jeder kauft ein. Nicht jeder ist jemand.</label>
-			<div class="btn big" onclick=@(() => G.NewGame())>Schicht beginnen</div>
-			@if ( G.Review ) { <div class="review-row"><label>Nur ansehen:</label>@foreach ( var d in new[] { 1, 3, 8 } ) { <div class="btn small" onclick=@(() => G.ReviewNight( d ))>@($"Nacht {d}")</div> }</div> }
-			<label class="fine">WASD: laufen · Maus: umsehen · E: benutzen · Tab: Notizbuch · Q: Koingstrong</label>
-			<label class="fine">An der Kasse: Ware anklicken: nachfragen · 1: abkassieren · 3: reden · Leertaste: weiter</label>
-		</div>
-	}
+	@if ( G.Phase == Phase.Title ) { }
 	else if ( G.Phase == Phase.Sleeping )
 	{
 		<div class="cover black"><label class="sleep">@G.SleepText</label></div>
 	}
 	else if ( G.Phase == Phase.Epilogue )
 	{
-		<div class="sub-tv"><label class="note">@G.Narration</label><label class="fine">Leertaste: weiter</label></div>
+		<div class="sub-tv"><label class="note">@G.Narration</label><label class="fine">@More</label></div>
 	}
 	else if ( G.Phase == Phase.Ending )
 	{
@@ -53,12 +43,12 @@
 			@if ( R.Briefed ) { <div class="nerves n@(R.Nerves <= 3 ? "bad" : "ok")"><label>Nerven</label><div class="cells">@for ( var i = 0; i < Run.MaxNerves; i++ ) { <div class="cell @(i < R.Nerves ? "full" : "")"></div> }</div></div> }
 			@if ( G.Phase == Phase.Day )
 			{
-				<div class="btn small drink @(R.CanDrink ? "" : "off")" onclick=@G.Drink>@(R.DrinksToday >= Run.DrinksPerDay ? "Herzrasen. Genug für heute." : $"Koingstrong +{Run.DrinkEnergy} ({Euro( R.DrinkPrice )}) [Q]")</div>
+				<div class="btn small nopad drink @(R.CanDrink ? "" : "off")" onclick=@G.Drink>@(R.DrinksToday >= Run.DrinksPerDay ? "Herzrasen. Genug für heute." : $"Koingstrong +{Run.DrinkEnergy} ({Euro( R.DrinkPrice )}) [{Controls.Name( "Q", "LT" )}]")</div>
 			}
 			@if ( G.Phase == Phase.Day ) { <label class="count">@($"Kunde {G.CustomerNumber} / {R.Today.Count}")</label> }
 			@if ( R.Bullets > 0 ) { <label class="count">@($"Patronen: {R.Bullets}")</label> }
 			@if ( R.Wounded ) { <label class="wound">Verletzt</label> }
-			<div class="btn small" onclick=@(() => G.BookOpen = !G.BookOpen)>@(G.BookOpen ? "Notizbuch schließen (Tab)" : "Notizbuch (Tab)")</div>
+			<div class="btn small nopad" onclick=@(() => G.BookOpen = !G.BookOpen)>@($"{(G.BookOpen ? "Notizbuch schließen" : "Notizbuch")} ({Controls.Name( "Tab", "View" )})")</div>
 		</div>
 
 		@if ( G.Goal.Length > 0 ) { <div class="goal"><label>@G.Goal</label></div> }
@@ -66,11 +56,11 @@
 		@if ( G.Walking )
 		{
 			<div class="aim"><div class="dot @(G.Prompt.Length > 0 ? "on" : "")"></div></div>
-			@if ( G.Visitor.CanShoot ) { <div class="prompt"><label class="key">Maustaste</label><label>schießen</label></div> }
-			else if ( G.Prompt.Length > 0 ) { <div class="prompt"><label class="key">E</label><label>@G.Prompt</label></div> }
+			@if ( G.Visitor.CanShoot ) { <div class="prompt"><label class="key">@Controls.Name( "Maustaste", "RT" )</label><label>schießen</label></div> }
+			else if ( G.Prompt.Length > 0 ) { <div class="prompt"><label class="key">@Controls.Name( "E", "A" )</label><label>@G.Prompt</label></div> }
 			@if ( G.WatchingTv && G.Tv.Text.Length > 0 )
 			{
-				<div class="sub-tv"><label class="who">@G.Tv.Head</label><label class="speech">@G.Tv.Text</label>@if ( G.Phase == Phase.Night && !G.NewsDone ) { <label class="fine">Leertaste: weiter</label> }</div>
+				<div class="sub-tv"><label class="who">@G.Tv.Head</label><label class="speech">@G.Tv.Text</label>@if ( G.Phase == Phase.Night && !G.NewsDone ) { <label class="fine">@($"{Controls.Name( "Leertaste", "X" )}: weiter")</label> }</div>
 			}
 			else if ( G.Phase == Phase.Visit && G.Visitor.State != NightVisitor.Step.Knocking )
 			{
@@ -80,31 +70,33 @@
 					@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }
 					@if ( G.Visitor.State == NightVisitor.Step.Choosing )
 					{
-						@for ( var i = 0; i < G.Visitor.Topics.Count; i++ ) { <label class="opt">@($"[{i + 1}] {G.Visitor.Topics[i].Question}")</label> }
-						<label class="opt">@($"[{G.Visitor.Topics.Count + 1}] Schweigen")</label>
+						@for ( var i = 0; i < G.Visitor.Topics.Count; i++ ) { var n = i; <label class="opt" onclick=@(() => G.Visitor.Choose( n ))>@(Controls.Number( n + 1 ) + G.Visitor.Topics[n].Question)</label> }
+						<label class="opt" onclick=@G.Visitor.Silence>@(Controls.Number( G.Visitor.Topics.Count + 1 ) + "Schweigen")</label>
+						@if ( Controls.Pad ) { <label class="fine">@Pick</label> }
 						<label class="fine">@($"Fragen übrig: {G.Visitor.TopicsLeft}. Er lügt nie, aber jede Antwort macht ihn Ihnen ähnlicher.{(R.NetReady ? " Das Netz steht. Halten Sie ihn im Gespräch." : "")}")</label>
 					}
-					else if ( G.Visitor.State == NightVisitor.Step.Talking ) { <label class="fine">Leertaste: weiter</label> }
+					else if ( G.Visitor.State == NightVisitor.Step.Talking ) { <label class="fine">@More</label> }
 				</div>
 			}
 			else if ( G.Phase == Phase.Day && G.Coworker.State == CoworkerActor.Step.Choosing )
 			{
 				<div class="sub-tv">
 					<label class="who">@(Colleague.Name + ":")</label>@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }
-					@for ( var i = 0; i < Colleague.Tests.Length; i++ ) { <label class="opt @(R.TestsLeft <= 0 || R.Tested( i ) ? "used" : "")">@($"[{i + 1}] {Colleague.Tests[i].Question}")</label> }
-					<label class="opt">@($"[{Colleague.Tests.Length + 1}] Hereinlassen")</label><label class="opt">@($"[{Colleague.Tests.Length + 2}] Draußen lassen")</label>
+					@for ( var i = 0; i < Colleague.Tests.Length; i++ ) { var n = i; <label class="opt @(R.TestsLeft <= 0 || R.Tested( n ) ? "used" : "")" onclick=@(() => G.Coworker.Choose( n ))>@(Controls.Number( n + 1 ) + Colleague.Tests[n].Question)</label> }
+					<label class="opt" onclick=@(() => G.Coworker.Choose( Colleague.Tests.Length ))>@(Controls.Number( Colleague.Tests.Length + 1 ) + "Hereinlassen")</label><label class="opt" onclick=@(() => G.Coworker.Choose( Colleague.Tests.Length + 1 ))>@(Controls.Number( Colleague.Tests.Length + 2 ) + "Draußen lassen")</label>
+					@if ( Controls.Pad ) { <label class="fine">@Pick</label> }
 					<label class="fine">@($"Fragen übrig: {R.TestsLeft}. Was hat er am ersten Tag über sich erzählt?")</label>
 				</div>
 			}
 			else if ( G.Phase == Phase.Dream )
 			{
 				@if ( G.Speech.Length > 0 || G.Narration.Length > 0 ) { <div class="sub-tv him">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }</div> }
-				@if ( G.Coworker.CanShoot ) { <div class="prompt"><label class="key">Maustaste</label><label>schießen</label></div> }
+				@if ( G.Coworker.CanShoot ) { <div class="prompt"><label class="key">@Controls.Name( "Maustaste", "RT" )</label><label>schießen</label></div> }
 			}
 			else if ( G.Sight.Length > 0 && !G.Coworker.Talking && !G.AgentHere && !G.InAftermath && !(G.Phase == Phase.Cat && G.Narration.Length > 0) ) { <div class="sub-tv"><label class="note">@G.Sight</label></div> }
 			else if ( (G.Phase is Phase.Day or Phase.Night or Phase.Cat) && (G.Speech.Length > 0 || G.Narration.Length > 0) )
 			{
-				<div class="sub-tv">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }@if ( G.Coworker.Talking || G.AgentHere || G.InAftermath ) { <label class="fine">Leertaste: weiter</label> }</div>
+				<div class="sub-tv">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }@if ( G.Coworker.Talking || G.AgentHere || G.InAftermath ) { <label class="fine">@More</label> }</div>
 			}
 		}
 		else if ( G.Phase == Phase.Day )
@@ -134,31 +126,31 @@
 				</div>
 				@if ( G.CanAct && !G.InspectMode )
 				{
-					<div class="acts">
+					<div class="acts @(G.TalkMenu ? "questions" : "")">
 						@if ( G.TalkMenu )
 						{
-							@for ( var i = 0; i < 4; i++ ) { var t = (Topic)i; <div class="btn ask @(R.CanTalk( V, t ) ? "" : "off")" onclick=@(() => G.Talk( t ))>@($"[{i + 1}] {TalkText.Questions[i]}")</div> }
-							<div class="btn small" onclick=@(() => G.Talk())>Zurück (E)</div>
+							@for ( var i = 0; i < 4; i++ ) { var t = (Topic)i; <div class="btn ask @(R.CanTalk( V, t ) ? "" : "off")" onclick=@(() => G.Talk( t ))>@(Controls.Number( i + 1 ) + TalkText.Questions[i])</div> }
+							<div class="btn small" onclick=@(() => G.Talk())>@($"Zurück ({Controls.Name( "E", "B" )})")</div>
 						}
 						else
 						{
-							<div class="btn good" onclick=@G.Serve>Abkassieren (1)</div>
-							@if ( R.Briefed ) { <div class="btn bad" onclick=@G.Report>Melden (2)</div> }
-							<div class="btn" onclick=@(() => G.Talk())>@(G.TalkGoesOn ? "Weiter zuhören (3)" : "Reden (3)")</div>
-							@if ( R.Briefed ) { <div class="btn look" onclick=@G.ToggleInspect>Untersuchen (4)</div> }
+							<div class="btn good nopad" onclick=@G.Serve>@($"Abkassieren ({Controls.Name( "1", "X" )})")</div>
+							@if ( R.Briefed ) { <div class="btn bad nopad" onclick=@G.Report><div class="hold" style="width: @(G.ReportHold * 100)%;"></div><label>@(Controls.Pad ? $"Melden ({Controls.Name( "2", "RB" )} halten)" : "Melden (2)")</label></div> }
+							<div class="btn nopad" onclick=@(() => G.Talk())>@($"{(G.TalkGoesOn ? "Weiter zuhören" : "Reden")} ({Controls.Name( "3", "Y" )})")</div>
+							@if ( R.Briefed ) { <div class="btn look nopad" onclick=@G.ToggleInspect>@($"Untersuchen ({Controls.Name( "4", "LB" )})")</div> }
 							<div class="patience"><label class="fine">Geduld</label><div class="cells">@for ( var i = 0; i < V.Patience; i++ ) { <div class="cell @(i < V.Patience - (V.Unmoved ? Math.Min( V.Annoyance, V.Patience - 1 ) : V.Annoyance) ? "full" : "")"></div> }</div></div>
 						}
 					</div>
 				}
 				else if ( G.AgentHere || G.InAftermath )
 				{
-					<div class="acts"><div class="btn" onclick=@(() => { if ( G.AgentHere ) G.NextAgent(); else G.EndAftermath(); })>Weiter (Leertaste)</div></div>
+					<div class="acts"><div class="btn" onclick=@(() => { if ( G.AgentHere ) G.NextAgent(); else G.EndAftermath(); })>@($"Weiter ({Controls.Name( "Leertaste", "A" )})")</div></div>
 				}
 				else if ( G.ShopClosed )
 				{
 					<div class="acts">
-						<div class="btn open" onclick=@G.UseDoor>Laden aufschließen (E)</div>
-						<label class="fine">WASD: aufstehen und selbst nachsehen</label>
+						<div class="btn open" onclick=@G.UseDoor>@($"Laden aufschließen ({Controls.Name( "E", "A" )})")</div>
+						<label class="fine">@($"{Controls.Name( "WASD", "Linker Stick" )}: aufstehen und selbst nachsehen")</label>
 					</div>
 				}
 			</div>
@@ -220,7 +212,7 @@
 					}
 				</div>
 				<div class="col">
-					@if ( R.Briefed ) { <label class="h">Der Zettel</label><div class="btn small" onclick=@(() => G.ReadLetter( true ))><label>Zettel ansehen</label></div>@foreach ( var n in Agent.Note ) { <label class="buy">@n</label> } @if ( R.Informed ) { <label class="fact">@Agent.TrapNote</label> } }
+					@if ( R.Briefed ) { <label class="h">Der Zettel</label><div class="btn small" onclick=@(() => G.ReadLetter( true ))><label>@(Controls.Pad ? $"Zettel ansehen ({Controls.Name( "", "Y" )})" : "Zettel ansehen")</label></div>@foreach ( var n in Agent.Note ) { <label class="buy">@n</label> } @if ( R.Informed ) { <label class="fact">@Agent.TrapNote</label> } }
 					@if ( R.Nerves <= 3 ) { <div class="entry"><label class="n">Sie selbst</label><label class="fine">Kassiert. Wohnt oben. Blinzelt selten. Wurde lange nicht beim Namen genannt. Das hier haben Sie nicht geschrieben.</label></div> }
 					<label class="h">Anzeichen</label>
 					<div class="entry"><label class="n">Gewohnheit</label><label class="fine">Kopieren das Gesicht, nicht den Einkauf.</label></div>
@@ -244,9 +236,9 @@
 		{
 			<div class="inspect">
 				<div class="spots">
-					@for ( var i = 0; i < 4; i++ ) { var q = (Part)i; <div class="btn spot s@(i) @(V.Checked.Contains( q ) ? (V.Flaws.Contains( q ) ? "wrong" : "fine-one") : R.CanInspect( V, q ) ? "" : "off")" onclick=@(() => G.LookAt( q ))>@($"[{i + 1}] {Inspection.Names[i]}{(V.Checked.Contains( q ) ? (V.Flaws.Contains( q ) ? ": FALSCH" : ": in Ordnung") : $" (-{R.InspectCost} Energie)")}")</div> }
+					@for ( var i = 0; i < 4; i++ ) { var q = (Part)i; <div class="btn spot s@(i) @(V.Checked.Contains( q ) ? (V.Flaws.Contains( q ) ? "wrong" : "fine-one") : R.CanInspect( V, q ) ? "" : "off")" onclick=@(() => G.LookAt( q ))>@($"{Controls.Number( i + 1 )}{Inspection.Names[i]}{(V.Checked.Contains( q ) ? (V.Flaws.Contains( q ) ? ": FALSCH" : ": in Ordnung") : $" (-{R.InspectCost} Energie)")}")</div> }
 				</div>
-				<div class="btn small back" onclick=@G.ToggleInspect>Zurück an die Kasse (E)</div>
+				<div class="btn small back" onclick=@G.ToggleInspect>@($"Zurück an die Kasse ({Controls.Name( "E", "B" )})")</div>
 			</div>
 		}
 		@if ( G.Looking is { } part )
@@ -255,18 +247,18 @@
 				@if ( G.Revealed )
 				{
 					<div class="shot @(G.RevealedWrong ? "wrong" : "")" style="background-image: url( @G.CloseImage ); transform: scale( @(Zoomed) ) translate( @(Jitter.x)px @(Jitter.y)px );"></div>
-					<div class="say"><label>@G.RevealText</label><label class="fine">Leertaste: zurückweichen</label></div>
+					<div class="say"><label>@G.RevealText</label><label class="fine">@($"{Controls.Name( "Leertaste", "A" )}: zurückweichen")</label></div>
 				}
 				else
 				{
 					<div class="dark" style="opacity: @(.25f + G.Closeness * .75f);"></div>
-					<div class="say"><label class="who">@($"{Inspection.Names[(int)part]}: {Inspection.Ask[(int)part]}")</label><label>Maustaste oder Leertaste gedrückt halten: näher herangehen</label><div class="near"><div class="fill" style="width: @(G.Closeness * 100)%;"></div></div><label class="fine">E: zurückweichen</label></div>
+					<div class="say"><label class="who">@($"{Inspection.Names[(int)part]}: {Inspection.Ask[(int)part]}")</label><label>@($"{Controls.Name( "Maustaste oder Leertaste", "A" )} gedrückt halten: näher herangehen")</label><div class="near"><div class="fill" style="width: @(G.Closeness * 100)%;"></div></div><label class="fine">@($"{Controls.Name( "E", "B" )}: zurückweichen")</label></div>
 				}
 			</div>
 		}
 		@if ( G.InAftermath && G.RelicImage.Length > 0 ) { <div class="given"><div class="pic" style="background-image: url( @G.RelicImage )"></div></div> }
 		@if ( G.Stairs.Fade > 0 ) { <div class="blind" style="opacity: @(G.Stairs.Fade.ToString( "0.00", System.Globalization.CultureInfo.InvariantCulture ));"></div> }
-		@if ( G.NoteShown ) { <div class="letter" onclick=@(() => { if ( G.AgentHere ) G.NextAgent(); else G.ReadLetter( false ); })><div class="shot" style="background-image: url( @G.NoteImage ); transform: scale( @LetterZoom );"></div><div class="say">@if ( G.AgentHere && G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.AgentHere ) { <label>@(G.Speech.Length > 0 ? G.TypedSpeech : G.Narration)</label> }<label class="fine">@(G.AgentHere ? "Leertaste: weiter" : "Leertaste: weglegen")</label></div></div> }
+		@if ( G.NoteShown ) { <div class="letter" onclick=@(() => { if ( G.AgentHere ) G.NextAgent(); else G.ReadLetter( false ); })><div class="shot" style="background-image: url( @G.NoteImage ); transform: scale( @LetterZoom );"></div><div class="say">@if ( G.AgentHere && G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.AgentHere ) { <label>@(G.Speech.Length > 0 ? G.TypedSpeech : G.Narration)</label> }<label class="fine">@($"{Controls.Name( "Leertaste", "A" )}: {(G.AgentHere ? "weiter" : "weglegen")}")</label></div></div> }
 		@if ( G.Mood.Lid > .01f ) { <div class="lid top0" style="height: @(G.Mood.Lid * 52)%;"></div><div class="lid low0" style="height: @(G.Mood.Lid * 52)%;"></div> }
 		@if ( G.Trouble is { } trouble )
 		{
@@ -276,8 +268,8 @@
 					<div class="body">
 						<label class="para">@(G.TroubleResult.Length > 0 ? G.TroubleResult : trouble.Text)</label>
 						<label class="have">@($"In der Kasse: {Euro( R.Money )}")</label>
-						@if ( G.TroubleResult.Length > 0 ) { <div class="btn" onclick=@G.EndTrouble>Weiter (Leertaste)</div> }
-						else { <div class="btn" onclick=@(() => G.Settle( true ))>@($"[1] {trouble.First}")</div><div class="btn" onclick=@(() => G.Settle( false ))>@($"[2] {trouble.Second}")</div> }
+						@if ( G.TroubleResult.Length > 0 ) { <div class="btn" onclick=@G.EndTrouble>@($"Weiter ({Controls.Name( "Leertaste", "A" )})")</div> }
+						else { <div class="btn" onclick=@(() => G.Settle( true ))>@(Controls.Number( 1 ) + trouble.First)</div><div class="btn" onclick=@(() => G.Settle( false ))>@(Controls.Number( 2 ) + trouble.Second)</div> }
 					</div>
 				</div>
 			</div>
@@ -286,7 +278,7 @@
 		{
 			<div class="cover shade">
 				<div class="laptop">
-					<div class="bar"><label>alles-kommt.de</label><label>@($"Frei: {Euro( Math.Max( 0, R.Spendable ) )}{(R.Spendable != R.Money ? " (Schutz ist abgezogen)" : "")}")</label><div class="btn small" onclick=@G.ToggleLaptop>Zuklappen (E)</div></div>
+					<div class="bar"><label>alles-kommt.de</label><label>@($"Frei: {Euro( Math.Max( 0, R.Spendable ) )}{(R.Spendable != R.Money ? " (Schutz ist abgezogen)" : "")}")</label><div class="btn small nopad" onclick=@G.ToggleLaptop>@($"Zuklappen ({Controls.Name( "E", "B" )})")</div></div>
 					<div class="grid">
 						@foreach ( var o in Online.Offers.Where( x => x.Id != "futter" || R.CatHere && !R.CatSick ) )
 						{
@@ -303,12 +295,18 @@
 		}
 		@if ( G.Banner.Length > 0 ) { <div class="banner"><label>@G.Banner</label></div> }
 	}
+	<MenuView></MenuView>
+	@if ( PadNav.Frame is { } mark ) { <div class="padframe" style="left: @(Px( mark.Left - 5 )); top: @(Px( mark.Top - 5 )); width: @(Px( mark.Width + 10 )); height: @(Px( mark.Height + 10 ));"></div> }
 </root>
 @code
 {
 	ShopGame G => ShopGame.Current;
 	Run R => G.Run;
 	Visit V => G.Visit;
+	static string More => $"{Controls.Name( "Leertaste", "A" )}: weiter";
+	static string Pick => $"Steuerkreuz: auswählen, {Controls.Name( "", "A" )}: nehmen";
+	static string Px( float v ) => v.ToString( "0.0", System.Globalization.CultureInfo.InvariantCulture ) + "px";
+	protected override void OnTreeFirstBuilt() { base.OnTreeFirstBuilt(); PadNav.Root = Panel; }
 	public static string Euro( int cents ) => $"{cents / 100},{cents % 100:00} €";
 
 	Vector2 ItemScreen( int i )
@@ -341,5 +339,5 @@
 		_ => "Sie leben. Einige andere nicht, weil Sie sich geirrt haben. Im Zug sprechen sie nicht darüber. Noch nicht.",
 	};
 
-	protected override int BuildHash() => HashCode.Combine( Time.Now );
+	protected override int BuildHash() => HashCode.Combine( RealTime.Now );   // auch in der Pause
 }

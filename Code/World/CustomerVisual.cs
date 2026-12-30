@@ -19,6 +19,8 @@ public sealed class CustomerVisual : Component
 	TimeSince since; string normal, flash; TimeUntil flashUntil;
 
 	public void Approach( string image ) { normal = image; Sprite.Image = image; Go( Move.Approaching ); }
+	/// <summary>Steht sofort draußen vor der Glastür (Titelbild).</summary>
+	public void WaitOutside( string image ) { Show( image ); Go( Move.Waiting ); aside = 15; }
 	public void Enter() { Door.SetOpen( true ); Go( Move.Entering ); }
 	public void Leave() => Go( Move.Leaving );
 	public void Take() => Go( Move.Taken );
@@ -27,7 +29,8 @@ public sealed class CustomerVisual : Component
 	public void Flash( string image, float seconds ) { flash = image; flashUntil = seconds; Sprite.Image = image; }
 	/// <summary>Anderes Gesicht aufsetzen, ohne sich zu bewegen.</summary>
 	public void Show( string image ) { normal = image; flash = null; Sprite.Image = image; }
-	void Go( Move m ) { State = m; since = 0; }
+	float aside;   // auf dem Titelbild steht man etwas weiter links, sonst verdeckt der Rahmen das Gesicht
+	void Go( Move m ) { State = m; since = 0; aside = 0; }
 
 	/// <summary>Position auf dem Weg, a und b sind Wegpunkte, k = 0..1 nach Strecke.</summary>
 	Vector3 Along( int a, int b, float k )
@@ -53,7 +56,7 @@ public sealed class CustomerVisual : Component
 		switch ( State )
 		{
 			case Move.Approaching: pos = Along( 0, 1, t / ApproachTime ); pos.z += step; if ( t > ApproachTime ) Go( Move.Waiting ); break;
-			case Move.Waiting: pos = Path[1]; pos.z += MathF.Sin( t * 1.5f ) * .2f; roll = MathF.Sin( t * .7f ) * .5f; break;
+			case Move.Waiting: pos = Path[1]; pos.y += aside; pos.z += MathF.Sin( t * 1.5f ) * .2f; roll = MathF.Sin( t * .7f ) * .5f; break;
 			case Move.Entering:
 				var k = MathX.Clamp( (t - .45f) / (EnterTime - .45f), 0, 1 ); pos = Along( 1, end, 1 - (1 - k) * (1 - k) ); if ( k is > 0 and < .95f ) pos.z += step;
 				if ( k > .62f ) Door.SetOpen( false );
