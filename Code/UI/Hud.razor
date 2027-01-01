@@ -24,6 +24,8 @@
 				<label>@($"Erkannte Skinwalker: {R.Caught}")</label>
 				<label>@($"Bediente Skinwalker: {R.Fed}")</label>
 				<label>@($"Gemeldete Unschuldige: {R.Innocents}")</label>
+				@if ( R.Truths + R.Lies > 0 ) { <label>@($"Angehörigen die Wahrheit gesagt: {R.Truths}, belogen: {R.Lies}")</label> }
+				@if ( R.Released > 0 ) { <label>@($"Nach Norden geschickt: {R.Released}")</label> }
 				<label>@($"Dunkle Häuser: {R.Gone.Count} von {People.All.Length}")</label>
 				<label>@($"Noch unerkannt: {R.Loose}")</label>
 				<label>@($"Gefundene Stücke der Wahrheit: {R.Relics.Count} von {Lore.Relics.Count}")</label>
@@ -33,7 +35,7 @@
 	}
 	else
 	{
-		<div class="top @(G.Mood.Awake ? "asleep" : "")">
+		<div class="top @(G.Mood.Awake || Plain ? "asleep" : "")">
 			<label class="day">@($"Tag {R.Day} / {R.ShownLast}")</label>
 			<label class="money">@Euro( R.Money )</label>
 			<div class="energy">
@@ -45,15 +47,38 @@
 			{
 				<div class="btn small nopad drink @(R.CanDrink ? "" : "off")" onclick=@G.Drink>@(R.DrinksToday >= Run.DrinksPerDay ? "Herzrasen. Genug für heute." : $"Koingstrong +{Run.DrinkEnergy} ({Euro( R.DrinkPrice )}) [{Controls.Name( "Q", "LT" )}]")</div>
 			}
-			@if ( G.Phase == Phase.Day ) { <label class="count">@($"Kunde {G.CustomerNumber} / {R.Today.Count}")</label> }
+			@if ( G.Phase == Phase.Day ) { <label class="count">@($"Kunde {G.CustomerNumber} / {R.Today.Count}")</label>@if ( R.PriceLevel > 0 ) { <label class="wound">@Prices.Names[R.PriceLevel]</label> } }
 			@if ( R.Bullets > 0 ) { <label class="count">@($"Patronen: {R.Bullets}")</label> }
 			@if ( R.Wounded ) { <label class="wound">Verletzt</label> }
 			<div class="btn small nopad" onclick=@(() => G.BookOpen = !G.BookOpen)>@($"{(G.BookOpen ? "Notizbuch schließen" : "Notizbuch")} ({Controls.Name( "Tab", "View" )})")</div>
 		</div>
 
-		@if ( G.Goal.Length > 0 ) { <div class="goal"><label>@G.Goal</label></div> }
+		@if ( G.Portrait.Length > 0 ) { <div class="bust @(G.Pleading ? "left" : "") @(G.Portrait.Contains( "double1" ) || G.Portrait.Contains( "double2" ) || G.Portrait.Contains( "friend" ) ? "wide" : "")"><div class="pic" style="background-image: url( @G.Portrait ); transform: rotate( @Sway( .55f, 1.1f )deg ) translate( 0px @(Sway( 1.1f, 5 ))px );"></div></div> }
+		@if ( G.Goal.Length > 0 && !Plain ) { <div class="goal"><label>@G.Goal</label></div> }
 
-		@if ( G.Walking )
+		@if ( G.Glasses.InUse )
+		{
+			<div class="glasses"></div>@if ( G.Glasses.Dark > 0 ) { <div class="blind" style="opacity: @(Num( G.Glasses.Dark ));"></div> }
+			@if ( G.Glasses.State == Binoculars.Mode.Slides && G.Glasses.Text.Length > 0 ) { <div class="sub-tv seen"><label class="speech">@G.TypedSpeech</label>@if ( G.Glasses.Thought.Length > 0 ) { <label class="thought">@G.Glasses.Thought</label> }<label class="fine">@($"{Controls.Name( "Leertaste", "A" )}: weiter ({G.Glasses.Index + 1}/{G.Glasses.Count})   {Controls.Name( "Rechte Maustaste", "B" )}: absetzen")</label></div> }
+			else if ( G.Glasses.State == Binoculars.Mode.Free ) { <div class="sub-tv seen">@if ( G.Glasses.Thought.Length > 0 ) { <label class="thought">@G.Glasses.Thought</label> }@if ( G.Glasses.Text.Length > 0 ) { <label class="note">@G.Glasses.Text</label> }<label class="fine">@($"{Controls.Name( "Maus", "Rechter Stick" )}: suchen   {Controls.Name( "Mausrad", "Linker Stick" )}: näher   {Controls.Name( "E", "A" )}: absetzen")</label></div> }
+		}
+		else if ( G.Phase == Phase.Paralysis )
+		{
+			@if ( G.Sleeper.Lid > .01f ) { <div class="lid top0" style="height: @(G.Sleeper.Lid * 52)%;"></div><div class="lid low0" style="height: @(G.Sleeper.Lid * 52)%;"></div> }
+			@if ( G.Speech.Length + G.Narration.Length > 0 ) { <div class="sub-tv him">@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }</div> }
+			<div class="finger"><label class="fine">@(G.Sleeper.Hint ? Paralysis.Hint : "")</label><div class="near"><div class="fill" style="width: @(G.Sleeper.Finger * 100)%;"></div></div><label class="fine">@($"{Controls.Name( "Leertaste", "A" )} gedrückt halten. Sehen Sie ihn an.")</label></div>
+		}
+		else if ( G.Phase == Phase.Walk )
+		{
+			@if ( G.Speech.Length + G.Narration.Length > 0 || G.Follow.State == CatWalk.Step.Choosing )
+			{
+				<div class="sub-tv">@if ( G.Speaker.Length > 0 ) { <label class="who">@(G.Speaker + ":")</label> }@if ( G.Speech.Length > 0 ) { <label class="speech">@G.TypedSpeech</label> }@if ( G.Narration.Length > 0 ) { <label class="note">@G.Narration</label> }
+					@if ( G.Follow.State == CatWalk.Step.Choosing ) { <label class="opt" onclick=@(() => G.Follow.Choose( 0 ))>@(Controls.Number( 1 ) + Street.Sit)</label><label class="opt" onclick=@(() => G.Follow.Choose( 1 ))>@(Controls.Number( 2 ) + Street.Press)</label><label class="opt" onclick=@(() => G.Follow.Choose( 2 ))>@(Controls.Number( 3 ) + Street.Go)</label>@if ( Controls.Pad ) { <label class="fine">@Pick</label> } }
+					else if ( G.Follow.Busy && G.Follow.State != CatWalk.Step.Leaving ) { <label class="fine">@More</label> }</div>
+			}
+			@if ( G.Follow.Fade > 0 ) { <div class="blind" style="opacity: @(Num( G.Follow.Fade ));"></div> }
+		}
+		else if ( G.Walking )
 		{
 			<div class="aim"><div class="dot @(G.Prompt.Length > 0 ? "on" : "")"></div></div>
 			@if ( G.Visitor.CanShoot ) { <div class="prompt"><label class="key">@Controls.Name( "Maustaste", "RT" )</label><label>schießen</label></div> }
@@ -112,7 +137,7 @@
 				}
 				<div class="bon">
 					<label class="h">BON</label>
-					@foreach ( var c in V.Cart ) { <div class="row"><label>@c.Product.Name</label><label>@Euro( c.Product.Price )</label></div> }
+					@foreach ( var c in V.Cart ) { <div class="row"><label>@c.Product.Name</label><label>@Euro( V.PriceOf( c ) )</label></div> }
 					<div class="row sum"><label>Summe</label><label>@Euro( V.Total )</label></div>
 					@if ( V.Angry ) { <div class="row extra"><label>Trinkgeld</label><label>gestrichen</label></div> }
 					@if ( V.Tip > 0 ) { <div class="row extra"><label>Trinkgeld</label><label>@($"+{Euro( V.Tip )}")</label></div> }
@@ -142,6 +167,14 @@
 						}
 					</div>
 				}
+				else if ( G.Pleading )
+				{
+					<div class="acts questions">
+						@if ( G.PleaOver ) { <div class="btn" onclick=@G.LetGo>@(Controls.Number( 1 ) + "Hand wegnehmen")</div><div class="btn bad" onclick=@G.PressButton>@(Controls.Number( 2 ) + "Knopf drücken")</div>@if ( Controls.Pad ) { <label class="fine">@Pick</label> } }
+						else { <div class="btn nopad" onclick=@G.NextPlea>@($"Zuhören ({Controls.Name( "Leertaste", "A" )})")</div><label class="fine">Ihr Finger liegt auf dem Knopf.</label> }
+					</div>
+				}
+				else if ( G.Confessing ) { <div class="acts"><div class="btn nopad" onclick=@G.NextWord>@($"Weiter ({Controls.Name( "Leertaste", "A" )})")</div></div> }
 				else if ( G.AgentHere || G.InAftermath )
 				{
 					<div class="acts"><div class="btn" onclick=@(() => { if ( G.AgentHere ) G.NextAgent(); else G.EndAftermath(); })>@($"Weiter ({Controls.Name( "Leertaste", "A" )})")</div></div>
@@ -172,8 +205,14 @@
 						</div>
 					}
 				}
+				@if ( G.Phase == Phase.Night && !G.Decided )
+				{
+					<label class="h">Preise ab morgen</label>
+					<div class="prices">@for ( var i = 0; i < 3; i++ ) { var q = i; <div class="sec price @(R.NextPrices == q ? "on" : "")" onclick=@(() => { R.NextPrices = q; Sfx.Play( "register", .25f, 1.2f ); })><label class="n">@(i == 0 ? "normal" : i == 1 ? "+20 %" : "+50 %")</label></div> }</div>
+					<label class="fine">@Prices.About[R.NextPrices]</label>
+				}
 				<div class="btn big @(G.ChosenSecurity is null ? "off" : "")" onclick=@G.Decide>@(G.Decided ? "Entschieden" : "Entscheiden und hinaufgehen")</div>
-				<label class="fine">@(G.ChosenSecurity is null ? "Wählen Sie eine Stufe. Der Laptop für Bestellungen steht oben in der Küche." : "Oben: Küche mit Laptop, Bad, Schlafzimmer.")</label>
+				@if ( G.ChosenSecurity is null ) { <label class="fine">Wählen Sie eine Stufe.</label> }
 			</div>
 			<div class="talk">
 				<div class="text">
@@ -267,7 +306,7 @@
 					<div class="photo"><div class="pic"><div class="img @(trouble.Image.Contains( "people" ) ? "" : "thing")" style="background-image: url( @trouble.Image )"></div></div><label class="cap">@trouble.Who</label></div>
 					<div class="body">
 						<label class="para">@(G.TroubleResult.Length > 0 ? G.TroubleResult : trouble.Text)</label>
-						<label class="have">@($"In der Kasse: {Euro( R.Money )}")</label>
+						@if ( trouble.Cost > 0 ) { <label class="have">@($"In der Kasse: {Euro( R.Money )}")</label> }
 						@if ( G.TroubleResult.Length > 0 ) { <div class="btn" onclick=@G.EndTrouble>@($"Weiter ({Controls.Name( "Leertaste", "A" )})")</div> }
 						else { <div class="btn" onclick=@(() => G.Settle( true ))>@(Controls.Number( 1 ) + trouble.First)</div><div class="btn" onclick=@(() => G.Settle( false ))>@(Controls.Number( 2 ) + trouble.Second)</div> }
 					</div>
@@ -288,10 +327,22 @@
 							</div>
 						}
 					</div>
+					@if ( R.Owns( "kamera" ) ) { <div class="btn cam" onclick=@G.Cam.Toggle>Straßenkamera: Aufnahmen der letzten Nacht ansehen</div> }
 					<label class="review">@Online.Reviews[Math.Clamp( R.Day - 1, 0, Online.Reviews.Length - 1 )]</label>
 					<label class="about">Lieferung morgen früh. Denken Sie an den Schutz und die Miete.</label>
 				</div>
 			</div>
+		}
+		@if ( G.Cam.Open && G.Cam.Now is { } clip )
+		{
+			<div class="cctv"><div class="wrap"><Image @ref="Feed" class="feed"></Image>@if ( G.Cam.Blind ) { <div class="blind"></div> }<div class="blind" style="opacity: @(Num( G.Cam.Noise ));"></div><div class="lines"></div>
+				<label class="rec">@((int)(RealTime.Now * 1.5f) % 2 == 0 ? "● REC" : "   REC")</label><label class="clock">@($"KAM 1  EINGANG  {G.Cam.Clock}")</label></div>
+				<div class="sub-tv"><label class="speech">@clip.Text</label><label class="fine">@($"{Controls.Name( "Leertaste", "A" )}: nächste Aufnahme ({G.Cam.Index + 1}/{G.Cam.Count})   {Controls.Name( "Rechte Maustaste", "B" )}: schließen")</label></div></div>
+		}
+		@if ( G.Vision is { } slide )
+		{
+			<div class="vision"><div class="shot" style="background-image: url( textures/scenes/@(slide.Image).png ); transform: scale( @(Num( 1.02f + MathF.Min( G.SinceSlide, 20 ) * .007f )) ) translate( @(Sway( .4f, 5 ))px @(Sway( .53f, 4 ))px );"></div><div class="blind" style="opacity: @(Num( MathX.Clamp( 1 - G.SinceSlide * 1.4f, 0, 1 ) ));"></div>
+				<div class="say"><label>@G.TypedSpeech</label><label class="fine">@More</label></div></div>
 		}
 		@if ( G.Banner.Length > 0 ) { <div class="banner"><label>@G.Banner</label></div> }
 	}
@@ -305,6 +356,12 @@
 	Visit V => G.Visit;
 	static string More => $"{Controls.Name( "Leertaste", "A" )}: weiter";
 	static string Pick => $"Steuerkreuz: auswählen, {Controls.Name( "", "A" )}: nehmen";
+	Image Feed { get; set; }
+	/// <summary>Oben alles ausblenden, solange man nur hinsieht.</summary>
+	bool Plain => G.Glasses.InUse || G.Vision is not null || G.Cam.Open || G.Phase is Phase.Paralysis or Phase.Walk || G.Pleading;
+	static string Num( float v ) => v.ToString( "0.000", System.Globalization.CultureInfo.InvariantCulture );
+	static string Sway( float speed, float amount ) => (MathF.Sin( RealTime.Now * speed ) * amount).ToString( "0.00", System.Globalization.CultureInfo.InvariantCulture );
+	protected override void OnUpdate() { if ( Feed.IsValid() && G is not null && G.Cam.Feed is { } f && Feed.Texture != f ) Feed.Texture = f; }
 	static string Px( float v ) => v.ToString( "0.0", System.Globalization.CultureInfo.InvariantCulture ) + "px";
 	protected override void OnTreeFirstBuilt() { base.OnTreeFirstBuilt(); PadNav.Root = Panel; }
 	public static string Euro( int cents ) => $"{cents / 100},{cents % 100:00} €";

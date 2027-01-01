@@ -18,17 +18,20 @@ public sealed class CustomerVisual : Component
 	public Move State { get; private set; }
 	TimeSince since; string normal, flash; TimeUntil flashUntil;
 
-	public void Approach( string image ) { normal = image; Sprite.Image = image; Go( Move.Approaching ); }
+	public void Approach( string image ) { Unmasked = false; normal = image; Sprite.Image = image; Go( Move.Approaching ); }
 	/// <summary>Steht sofort draußen vor der Glastür (Titelbild).</summary>
 	public void WaitOutside( string image ) { Show( image ); Go( Move.Waiting ); aside = 15; }
 	public void Enter() { Door.SetOpen( true ); Go( Move.Entering ); }
 	public void Leave() => Go( Move.Leaving );
 	public void Take() => Go( Move.Taken );
-	public void Hide() { Go( Move.Away ); if ( Door.IsValid() ) Door.SetOpen( false ); }
+	public void Hide() { Unmasked = false; Go( Move.Away ); if ( Door.IsValid() ) Door.SetOpen( false ); }
 	/// <summary>Zeigt für einen Augenblick das wahre Gesicht.</summary>
 	public void Flash( string image, float seconds ) { flash = image; flashUntil = seconds; Sprite.Image = image; }
 	/// <summary>Anderes Gesicht aufsetzen, ohne sich zu bewegen.</summary>
 	public void Show( string image ) { normal = image; flash = null; Sprite.Image = image; }
+	/// <summary>Ohne Haut: ab jetzt steht da die 3D-Figur. stage 0 = ohne Gesicht, 1 = grinst.</summary>
+	public void Unmask( int stage ) { beast ??= MonsterCast.Make( "Was darunter war", stage ); if ( beast is null ) return; beast.Use( stage ); beast.Stance = Stance.Stand; Unmasked = true; }
+	public bool Unmasked { get; private set; } Monster beast;
 	float aside;   // auf dem Titelbild steht man etwas weiter links, sonst verdeckt der Rahmen das Gesicht
 	void Go( Move m ) { State = m; since = 0; aside = 0; }
 
@@ -65,7 +68,7 @@ public sealed class CustomerVisual : Component
 			case Move.Standing: pos.z += MathF.Sin( t * 1.5f ) * .25f; roll = MathF.Sin( t * .7f ) * .5f; break;
 			case Move.Leaving:
 				var q = t / LeaveTime; pos = Along( 0, end, 1 - q ); pos.z += step;
-				var toDoor = MathF.Abs( pos.x - Door.WorldPosition.x ); Door.SetOpen( toDoor < 38 && pos.y < 125 );
+				Door.SetOpen( pos.x < 204 && pos.y < 125 );   // geht auf, bevor man sie erreicht, und fällt erst hinter einem zu
 				if ( q >= 1 ) { Door.SetOpen( false ); Go( Move.Away ); }
 				break;
 			case Move.Taken:
@@ -84,6 +87,8 @@ public sealed class CustomerVisual : Component
 		Sprite.GameObject.WorldPosition = pos;
 		Sprite.GameObject.WorldRotation = Rotation.FromYaw( yaw ) * Rotation.FromRoll( roll );
 		Sprite.Tint = new Color( light, light, light );
-		Sprite.Enabled = State != Move.Away;
+		Sprite.Enabled = State != Move.Away && !Unmasked;
+		if ( !beast.IsValid() ) return; beast.Enabled = Unmasked && State != Move.Away; if ( !beast.Enabled ) return; var taken = State == Move.Taken && since > 2; beast.Stance = taken ? Stance.Struggle : Stance.Stand; beast.Nervous = taken ? 3 : .6f;
+		beast.Face( pos.WithZ( 0 ), cam.WorldPosition ); beast.WorldRotation *= Rotation.FromRoll( taken ? roll * .5f : 0 ); beast.Tint = new Color( light, light, light );
 	}
 }

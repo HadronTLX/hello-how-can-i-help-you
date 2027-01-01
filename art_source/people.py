@@ -52,6 +52,27 @@ PEOPLE = {
  # Kollege
  "larry":   P(skin=(208,160,126), hair=(104,68,42), style="short", cloth=(46,86,62), shirt=(40,46,52), w=.86, h=1.1, jaw=.9, nose=1.05, build=.9, mouth=1.05, eye=1.12, lid=.1, iris=(58,34,28), comic=True),
  "pastor":  P(skin=(204,158,128), hair=(26,20,20), style="short", cloth=(24,22,24), shirt=(24,22,24), w=.92, h=1.02, jaw=.9, nose=.95, build=.92, mouth=1.25, eye=.95, lid=.13, iris=(104,34,26), priest=True),
+ # Angehörige: kommen am Tag danach und fragen
+ "kin_krause":  P(skin=(212,168,144), hair=(96,62,40), style="bob", cloth=(72,84,110), shirt=(190,180,160), w=.89, jaw=.8, nose=.85, build=.78, eye=1.15),
+ "kin_lena":    P(skin=(214,172,148), hair=(40,32,38), style="bun", cloth=(60,70,82), shirt=(160,150,140), w=.92, jaw=.85, nose=.85, build=.86, age=.3, glasses=True),
+ "kin_timo":    P(skin=(224,180,160), hair=(176,84,50), style="long", cloth=(72,60,96), shirt=(220,200,120), w=.88, jaw=.78, nose=.76, build=.74, eye=1.18),
+ "kin_albers":  P(skin=(204,156,128), hair=(70,48,34), style="short", cloth=(150,70,50), shirt=(90,120,140), w=.86, jaw=.74, nose=.68, build=.64, eye=1.28, lid=.14),
+ "kin_sandner": P(skin=(196,148,120), hair=(64,58,54), style="short", cloth=(70,74,80), shirt=(170,180,186), beard=True, glasses=True, age=.5, build=1.02),
+ "kin_jonas":   P(skin=(214,170,146), hair=(98,64,42), style="long", cloth=(196,80,90), shirt=(236,214,120), w=.86, jaw=.7, nose=.62, mouth=.8, build=.58, eye=1.34, lid=.16),
+ "kin_demir":   P(skin=(184,134,102), hair=(40,34,36), style="bun", cloth=(104,44,58), shirt=(170,150,120), w=.98, jaw=.94, nose=1.05, build=1.02, age=.6),
+ "kin_nadja":   P(skin=(160,114,88), hair=(26,22,22), style="short", cloth=(92,150,148), shirt=(200,206,200), w=.95, jaw=1.0, build=1.0, beard=True),
+ "kin_wanda":   P(skin=(206,168,148), hair=(206,202,196), style="bald", cloth=(92,82,70), shirt=(150,140,120), w=.9, h=1.02, jaw=.86, nose=1.3, build=.84, age=1.0, lid=.04),
+ "kin_gustav":  P(skin=(204,162,140), hair=(150,146,138), style="short", cloth=(52,66,84), shirt=(190,186,170), beard=True, hat="cap", hatcol=(30,42,60), jaw=1.08, w=1.05, build=1.2, age=.8, nose=1.2),
+ "kin_eli":     P(skin=(210,172,152), hair=(190,160,110), style="bob", cloth=(120,96,70), shirt=(210,200,180), w=.95, jaw=.88, build=.95, age=.5),
+ "kin_rosa":    P(skin=(208,168,148), hair=(140,128,120), style="curly", cloth=(106,112,74), shirt=(180,160,140), w=.95, jaw=.88, build=.92, age=.7, lid=.14),
+ "kin_vertreter":P(skin=(216,172,150), hair=(120,74,44), style="long", cloth=(50,60,74), shirt=(200,190,180), w=.92, jaw=.84, nose=.86, build=.88, age=.35),
+ "kin_studentin":P(skin=(214,186,168), hair=(214,208,198), style="bun", cloth=(128,90,96), shirt=(216,206,190), w=.94, jaw=.82, mouth=1.35, build=.86, age=.9, eye=1.2, lid=.2),
+ "kin_tourist": P(skin=(224,168,146), hair=(210,196,170), style="curly", cloth=(70,104,72), shirt=(214,200,180), w=1.02, jaw=.95, build=1.1, age=.8),
+ "kin_paketbotin":P(skin=(146,102,78), hair=(28,22,22), style="short", cloth=(44,46,58), shirt=(150,60,50), w=.92, jaw=.96, build=.96, eye=1.08),
+ "kin_wanderer":P(skin=(200,152,124), hair=(120,92,62), style="long", cloth=(86,70,50), shirt=(120,130,110), hat="beanie", hatcol=(150,70,50), w=.92, jaw=.86, build=.88, age=.25),
+ "kin_musiker": P(skin=(218,178,162), hair=(52,30,70), style="bob", cloth=(26,26,30), shirt=(120,120,126), w=.88, jaw=.8, nose=.76, build=.76, eye=1.2, lid=.06),
+ "kin_braut":   P(skin=(208,168,148), hair=(54,40,32), style="short", cloth=(26,26,30), shirt=(226,222,214), w=.94, jaw=1.0, build=1.0, mouth=1.2, lid=.2, tie=(210,206,196)),
+ "kin_monteur": P(skin=(206,158,134), hair=(150,90,50), style="bun", cloth=(70,92,70), shirt=(200,180,150), w=.98, jaw=.9, build=1.04, age=.45),
  # Männer der Agentur, Behörde, Straße
  "agent":   P(skin=(206,176,160), hair=(22,20,22), style="short", cloth=(20,20,24), shirt=(206,204,198), w=.9, h=1.08, jaw=1.02, nose=1.0, mouth=.8, build=1.02, lid=.03, tie=(16,14,18)),
  "vogel":   P(skin=(204,164,140), hair=(120,104,84), style="bald", cloth=(94,88,70), shirt=(190,186,168), w=.9, h=1.04, jaw=.84, nose=1.3, mouth=.75, build=.86, glasses=True, age=.6, tie=(92,30,30)),
@@ -61,7 +82,7 @@ PEOPLE = {
  "sprecherin":P(skin=(214,178,160), hair=(196,170,116), style="bob", cloth=(110,36,44), shirt=(214,208,198), w=.93, jaw=.86, nose=.88, build=.88, eye=1.1, lid=.14),
 }
 DOUBLE = dict(double3="patchy+teeth+peel", double4="teeth+eyes+peel", double5="teeth")
-VARIANTS = ["base", "hat", "shades", "patchy", "teeth", "peel", "eyes", "true", "angry"]
+VARIANTS = ["base", "hat", "shades", "patchy", "teeth", "peel", "eyes", "true", "angry", "cry"]
 PARTS = dict(eyes=(-.6, .6, -.36, .54), teeth=(-.52, .52, -.98, -.2), hair=(-.92, .92, .3, 1.68), skin=(-.05, 1.0, -.72, .07))   # Bildausschnitte für die Untersuchung
 BAD = dict(eyes="eyes", teeth="teeth", hair="patchy", skin="peel")
 CLOSE = os.path.join(OUT, "..", "closeup")
@@ -267,6 +288,7 @@ def render(args):
     else: c = PEOPLE[name]
     if part: c = {**c, "hat": None, "glasses": False, "beard": c["beard"] and part != "skin"}      # Hut und Brille ab
     if "angry" in var: c = {**c, "lid": -.02, "mouth": c["mouth"]*.92}
+    if var == "cry": c = {**c, "lid": c["lid"]*.35-.02, "mouth": c["mouth"]*1.12}
     W, H = (480, 360) if part else (300, 600)
     sd = (zlib.crc32(name.encode()) % 1000)/100
     u, v = np.meshgrid(*[np.linspace(*r, dtype=F) for r in (((PARTS[part][0], PARTS[part][1], W), (PARTS[part][3], PARTS[part][2], H)) if part else ((-1.8, 1.8, W), (1.78, -5.42, H)))])
@@ -307,7 +329,7 @@ def render(args):
     rd = np.exp(-(((ax-.45)/.2)**2+((y+.25)/.18)**2))
     col[sk] *= (1-rd[sk, None]*np.array([0, .13, .13], F))
     m = .24*c["mouth"]*(1.65 if "teeth" in var else 1)
-    bend = .32*x*x if "teeth" in var else -.55*x*x+.03 if "angry" in var else -.12*x*x
+    bend = .32*x*x if "teeth" in var else -.55*x*x+.03 if "angry" in var else -1.15*x*x+.05 if var == "cry" else -.12*x*x
     yy = y-my-bend
     lips = sk & (z > .3) & ((x/(m*1.08))**2+(yy/.1)**2 < 1)
     col[lips] *= np.array([.82, .66, .66], F)
@@ -320,6 +342,12 @@ def render(args):
         put(sk & (((x/.27)**2+((y+.86)/.46)**2) < 1.05) & (z < .62), (14, 4, 6))
     else: put(slit, (44, 20, 20))
     br = sk & (z > .3) & (np.abs(y-(.33+.10*np.cos((ax-.3)*5)-.06 if "angry" not in var else .2+.34*(ax-.13))) < (.032 if "angry" not in var else .042)) & (ax > .13) & (ax < .52)
+    if var == "cry":      # Brauen innen hoch, rote Augen, nasse Wangen, offener Mund
+        col[br] = col[br]/.35 if False else col[br]; b2 = sk & (z > .3) & (np.abs(y-(.43-.26*(ax-.13))) < .034) & (ax > .1) & (ax < .5); wein = np.exp(-(((ax-.3*c["w"])/.24)**2+((y-.0)/.2)**2)); col[sk] *= 1-wein[sk, None]*np.array([.0, .36, .34], F); br = b2
+        offen = sk & (z > .3) & ((x/(m*.8))**2+((yy+.02)/.062)**2 < 1); put(offen, (46, 16, 18)); col[sk & (z > .3) & ((x/(m*.66))**2+((yy-.022)/.014)**2 < 1)] = np.array([.8, .76, .68], F)
+        for k, (o1, w1) in enumerate(((.02, .026), (-.07, .016))):
+            tr = sk & (z > .15) & (np.abs(ax-.3*c["w"]-o1-.03*np.sin(y*7+k+np.sign(x))) < w1) & (y < -.07) & (y > -.98+.2*k); col[tr] = col[tr]*.45+np.array([.5, .6, .68], F)*.75
+        kinn = sk & (z > .2) & (np.hypot(x-.06, y+.98) < .05); col[kinn] = col[kinn]*.4+np.array([.5, .6, .68], F)*.7
     if "angry" in var:
         col[sk] *= np.array([1.06, .8, .78], F); fz_ = sk & (z > .3) & (np.abs(ax-.045) < .012) & (y > .2) & (y < .42); col[fz_] *= .5
     if "true" not in var: col[br] = col[br]*.35+np.array(c["hair"], F)/255*.5
@@ -417,12 +445,12 @@ def render(args):
     return name, var
 
 if __name__ == "__main__":
-    names = [a for a in sys.argv[1:] if a in PEOPLE] or list(PEOPLE)
+    names = [a for a in sys.argv[1:] if a in PEOPLE] or list(PEOPLE); KIN = [n for n in PEOPLE if n.startswith("kin_")]
     jobs = [(n, v) for n in names for v in VARIANTS if not (n == "sprecherin" and v not in ("base", "eyes", "teeth", "true"))
-            and not (n.startswith("double") and v != "base") and n not in ("larry", "pastor", "agent", "vogel", "anton", "wachmann") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true"))]
-    if "larry" in names: jobs += [("larry", v) for v in ("base", "frown", "eyes", "teeth", "true")]+[("pastor", v) for v in ("base", "eyes", "teeth", "true")]
-    TOWN = [n for n in PEOPLE if n not in ("player", "larry", "pastor", "sprecherin", "agent", "vogel", "anton", "wachmann") and not n.startswith("double")]
-    jobs = [j for j in jobs if j[1] != "angry" or j[0] in TOWN]
+            and not (n.startswith("double") and v != "base") and n not in ("larry", "pastor", "agent", "vogel", "anton", "wachmann") and not (n == "player" and v not in ("base", "peel", "teeth", "eyes", "true", "patchy", "cry")) and not (n in KIN and v not in ("base", "cry"))]
+    if "larry" in names: jobs += [("larry", "cry")]+[("larry", v) for v in ("base", "frown", "eyes", "teeth", "true")]+[("pastor", v) for v in ("base", "eyes", "teeth", "true")]
+    TOWN = [n for n in PEOPLE if n not in ("player", "larry", "pastor", "sprecherin", "agent", "vogel", "anton", "wachmann") and not n.startswith("double") and n not in KIN]
+    jobs = [j for j in jobs if j[1] != "angry" or j[0] in TOWN]; jobs = [j for j in jobs if j[1] != "cry" or j[0] in TOWN+KIN+["player", "larry"]]
     for n in ("agent", "vogel", "anton", "wachmann"): jobs += [(n, "base")] if n in names else []
     if "wachmann" in names: jobs += [("wachmann", "teeth")]
     if "agent" in names: jobs += [("agent", "shades")]
@@ -430,7 +458,8 @@ if __name__ == "__main__":
     jobs += [(n, v, q) for n in names if n in TOWN for q in PARTS for v in ("base", BAD[q])]
     if "--neu" in sys.argv: jobs = [j for j in jobs if len(j) > 2 or j[1] == "angry" or j[0] in ("agent", "vogel", "anton", "larrysit", "wachmann")]
     if "--probe" in sys.argv: jobs = [j for j in jobs if len(j) > 2 or j[1] == "angry"]
-    with Pool(max(1, (os.cpu_count() or 4)-2)) as pool:
+    if "--weinen" in sys.argv: jobs = [j for j in jobs if len(j) == 2 and (j[1] == "cry" or j[0] in KIN or j == ("player", "patchy"))]
+    with Pool(min(6, max(1, (os.cpu_count() or 4)-2))) as pool:
         for i, r in enumerate(pool.imap_unordered(render, jobs)): pass
     if ("pastor", "base") in jobs:      # im Traum trägt er einen Heiligenschein
         from PIL import ImageDraw

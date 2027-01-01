@@ -9,6 +9,9 @@ public sealed class CoworkerActor : Component
 	[Property] public ShelfStock Shelf { get; set; }
 	/// <summary>Pistole, hängt im Albtraum vor der Kamera.</summary>
 	[Property] public GameObject Gun { get; set; }
+	/// <summary>Lage vor der Kamera. Der Lauf des Modells steigt leicht an, das wird hier ausgeglichen.</summary>
+	[Property] public Vector3 GunPlace { get; set; } = new( 16, -5.4f, -4.8f );
+	[Property] public Angles GunTurn { get; set; } = new( 14, 6, 0 );
 	[Property] public Vector3 OutsidePlace { get; set; } = new( 205, 88, 39.5f );
 	[Property] public Vector3 InsidePlace { get; set; } = new( 137, 85, 39.5f );
 	[Property] public Vector3 DreamStart { get; set; } = new( 92, -590, 159.5f );
@@ -87,7 +90,7 @@ public sealed class CoworkerActor : Component
 
 	protected override void OnUpdate()
 	{
-		if ( State == Step.Away || !Sprite.IsValid() || G?.Run is null ) { if ( Sprite.IsValid() ) Sprite.Enabled = false; if ( Gun.IsValid() ) Gun.Enabled = false; return; }
+		if ( State == Step.Away || !Sprite.IsValid() || G?.Run is null ) { if ( Sprite.IsValid() ) Sprite.Enabled = false; if ( Gun.IsValid() ) { Gun.Enabled = G?.Run is not null && G.Phase == Phase.Visit && G.Visitor.CanShoot; if ( Gun.Enabled ) Hold(); } return; }
 		float light = 1, roll = MathF.Sin( Time.Now * .8f ) * .6f, drop = 0; var p = Position;
 		switch ( State )
 		{
@@ -96,7 +99,7 @@ public sealed class CoworkerActor : Component
 			case Step.Entering:
 				var k = MathX.Clamp( (since - .3f) / 2.4f, 0, 1 ); var from = Position; var mid = new Vector3( 172, 88, 39.5f );
 				p = R.Day == 1 ? Vector3.Lerp( from, InsidePlace, k ) : k < .45f ? Vector3.Lerp( from, mid, k / .45f ) : Vector3.Lerp( mid, InsidePlace, (k - .45f) / .55f );
-				p.z += MathF.Abs( MathF.Sin( since * 6 ) ) * 1.4f * (k < 1 ? 1 : 0); if ( k > .55f ) Door.SetOpen( false );
+				p.z += MathF.Abs( MathF.Sin( since * 6 ) ) * 1.4f * (k < 1 ? 1 : 0); if ( k > .96f ) Door.SetOpen( false );
 				if ( k >= 1 ) { Position = InsidePlace; Go( Step.Inside ); Face( R.ColleagueLook ); }
 				break;
 			case Step.Inside: LookForWork(); break;
@@ -120,7 +123,13 @@ public sealed class CoworkerActor : Component
 		Sprite.Tint = new Color( light, light, light ); Sprite.Enabled = true;
 		// Waffe vor der Kamera
 		Gun.Enabled = State is Step.Dream or Step.DreamEnd && since > 0 && (State == Step.DreamEnd || CanShoot); recoil = MathX.Lerp( recoil, 0, Time.Delta * 9 );
-		if ( Gun.Enabled ) { var r = G.Camera.WorldRotation; Gun.WorldPosition = cam + r * new Vector3( 17 - recoil * 3, -5.5f, -5.2f + MathF.Sin( Time.Now * 1.6f ) * .12f ); Gun.WorldRotation = r * Rotation.From( -recoil * 24, 3, 0 ); }
+		if ( Gun.Enabled ) Hold();
+	}
+
+	/// <summary>Die Pistole liegt in der Hand und zeigt dorthin, wo man hinsieht.</summary>
+	void Hold()
+	{
+		{ var cam = G.Camera.WorldPosition; var r = G.Camera.WorldRotation; Gun.WorldPosition = cam + r * new Vector3( GunPlace.x - recoil * 3, GunPlace.y, GunPlace.z + MathF.Sin( Time.Now * 1.6f ) * .12f ); Gun.WorldRotation = r * (GunTurn + new Angles( -recoil * 24, 0, 0 )).ToRotation(); }
 	}
 
 	string[] Lines => R.MercyDream ? Colleague.MercyDream : Colleague.Dream;

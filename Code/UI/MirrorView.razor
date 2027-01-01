@@ -31,7 +31,7 @@
 		// wer zu lange hineinsieht, ist nicht mehr allein darin
 		var watching = g.Walking && g.Player.Aim == "mirror"; stare = watching ? stare + Time.Delta : 0; var limit = g.Run is { } run ? MathF.Max( 2.5f, run.Nerves * 1.3f - visits ) : 99;
 		behind = visits >= 1 && stare > limit ? MathX.Clamp( (stare - limit) * .3f, 0, .9f ) : 0;
-		look = !wrongUntil ? (visits >= 4 ? "true" : "teeth") : g.Run is { Wounded: true } ? "peel" : visits >= 5 ? "eyes" : "base";
+		look = !wrongUntil ? (visits >= 4 ? "true" : "teeth") : g.Run is { Wounded: true } ? "peel" : visits >= 5 ? "eyes" : g.Run is { HairLoss: true } ? "patchy" : "base";
 	}
 	protected override int BuildHash() => HashCode.Combine( look, (int)(x * 10), (int)(behind * 50) );
 }

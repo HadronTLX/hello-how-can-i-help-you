@@ -58,6 +58,13 @@ public static class Mirror
 	public const string NoVet = "Du erkennst, wie schnell du rechnest. Eine Katze, eine Nacht Schutz. Es hat keine zwei Sekunden gedauert.";
 	public const string Called = "Du erkennst deine Hand. Sie hat den Knopf gedrückt. Er hat 'Danke' gesagt. Halt dich ruhig am Waschbecken fest. Es riecht nach Kakao.";
 	public const string Stayed = "Du erkennst dich. Zum ersten Mal seit Langem sofort. Du hast heute Nein gesagt, und es war das Richtige.";
+	public const string ToldHuman = "Du erkennst den, der es gesagt hat. Es hat nichts leichter gemacht, auch nicht für die, die wegen {0} gefragt haben. Aber du kannst hinsehen. Einen Augenblick lang.";
+	public const string ToldWalker = "Du erkennst jemanden, der recht hatte. Wegen {0} hat trotzdem jemand geweint. Recht haben sieht genauso aus wie Unrecht haben. Dieselben Augenringe.";
+	public const string LiedKin = "Du erkennst, wie ruhig dein Mund ist. 'Heute nicht gesehen.' {0} steht noch in der Kassenrolle, mit Uhrzeit.";
+	public const string Asked = "Du erkennst den Druck noch auf deinem Handrücken. Eine fremde Hand hat mitgedrückt. Sie war nicht kalt.";
+	public const string North = "Du erkennst jemanden, der heute niemanden verraten hat. Oder die ganze Stadt. Das sagt dir dann schon einer.";
+	public const string SatDown = "Du erkennst Staub auf deiner Hose, von einer Stufe. Du hast neben einem gesessen und warst nicht allein. Das darfst du keinem erzählen. Erzähl es hier.";
+	public const string CalledStreet = "Du erkennst, was die Katze gesehen hat. Sie hat es vor dir gewusst.";
 	public const string LarryGone = "Du erkennst es jetzt erst. Vorgestern war er es noch. Er hat geklopft. Dann hat jemand anders geklopft, mit seinen Knöcheln.";
 	public static readonly string[] Clean = { "Du erkennst einen müden Menschen mit Zahnpasta am Kinn. Mehr ist da heute nicht. Such nicht weiter.", "Du erkennst dich und wartest auf den Haken. Es kommt keiner. Heute hast du niemandem geschadet." };
 	/// <summary>Das Leben davor, der Reihe nach.</summary>

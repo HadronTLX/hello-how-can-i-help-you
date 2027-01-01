@@ -6,7 +6,7 @@ public sealed partial class Run
 	/// <summary>Nach Ladenschluss: Miete, neue Opfer, dann stehen die News fest.</summary>
 	public void CloseShop()
 	{
-		ColleagueEvening(); Money = Math.Max( 0, Money - Rent ); shownDay = Math.Min( Day + 1, LastDay ); hints.Clear();
+		ColleagueEvening(); EveningBegins(); Money = Math.Max( 0, Money - Rent ); shownDay = Math.Min( Day + 1, LastDay ); hints.Clear();
 		Threat = Math.Min( 100, Threat + 2 + Loose * 1.1f ); if ( Day < LastDay ) Spread();
 	}
 
@@ -17,7 +17,7 @@ public sealed partial class Run
 	void Spread()
 	{
 		var fed = Today.Where( x => x.Walker && x.Outcome == Outcome.Served ).Select( x => x.Person.Id ).ToHashSet();
-		foreach ( var id in People.All.Select( x => x.Id ).Where( IsReplaced ).ToList() ) if ( Chance( (fed.Contains( id ) ? .4 : .14) + Day * .015 ) ) Take( Town.Of( id ).Street );
+		foreach ( var id in People.All.Select( x => x.Id ).Where( IsReplaced ).ToList() ) if ( !HoldsBack( id ) && Chance( (fed.Contains( id ) ? .4 : .14) + Day * .015 ) ) Take( Town.Of( id ).Street );
 		var fresh = Late ? Chance( .5 ) ? 1 : 0 : Chance( Day >= 4 ? .3 : .4 ) ? 2 : 1; for ( var i = 0; i < fresh; i++ ) Take( null );
 	}
 
@@ -44,7 +44,7 @@ public sealed partial class Run
 	public DoubleScript Script => Day >= LastDay ? DoubleTalk.Scripts[^1] : DoubleTalk.Scripts[Math.Clamp( VisitCount, 0, DoubleTalk.Scripts.Length - 2 )];
 	/// <summary>Nacht vor Tag 1 und letzte Nacht sicher, dazwischen je nach Gefahr auf den Straßen.</summary>
 	public float VisitChance => Day <= 1 || Day >= Agent.NetDay || quietNights > 0 ? 1 : Math.Clamp( .5f + Threat * .006f, 0, .95f );
-	float ExpectedAttack => 5 + 4.2f * Math.Min( Day, 7 ) + 1.5f * Math.Max( 0, Day - 7 ) + Threat * .45f + Math.Min( 8, Bond * .6f ) + (Nerves <= 2 ? 10 : 0) - (Owns( "riegel" ) ? 10 : 0);
+	float ExpectedAttack => 5 + 4.2f * Math.Min( Day, 7 ) + 1.5f * Math.Max( 0, Day - 7 ) + Threat * .45f + Math.Min( 8, Bond * .6f ) + (Nerves <= 2 ? 10 : 0) - (Owns( "riegel" ) ? 10 : 0) - (SpottedToday ? 6 : 0);
 	/// <summary>Ein falscher Larry schließt nachts von innen auf.</summary>
 	float Sabotage => ColleagueInside && colleagueWalker ? 12 : 0;
 
@@ -77,12 +77,15 @@ public sealed partial class Run
 		if ( VisitCount == 1 ) return VisitOutcome.Mock;      // er stellt sich nur vor
 		if ( Tonight.Strength < 46 ) Nerve( -1 ); before = Wounded;
 		var margin = Sabotage + ExpectedAttack * (.75f + .4f * (float)rng.NextDouble()) - Tonight.Strength;
+		if ( margin > 0 && Friend && !FriendStood ) { FriendStood = true; StoodTonight = true; if ( Day >= LastDay ) Ending = Ending.Survived; return VisitOutcome.Held; }
 		if ( margin <= 0 ) { if ( Day >= LastDay ) Ending = Ending.Survived; return VisitOutcome.Held; }
 		if ( Wounded || margin > 26 && Day >= 4 ) { Ending = Ending.Killed; return VisitOutcome.Fatal; }
 		Wounded = true; woundDay = Day; Nerve( -1 ); if ( Day >= LastDay ) Ending = Ending.Survived;
 		return VisitOutcome.Breach;
 	}
 
+	/// <summary>Hat heute der ohne Gesicht die Tür gehalten?</summary>
+	public bool StoodTonight { get; private set; }
 	bool before; int woundDay;
 	/// <summary>Auf ihn schießen, während er hereinkommt. Hält ihn für diese Nacht auf.</summary>
 	public bool ShootHim() { if ( Bullets <= 0 ) return false; Bullets--; Wounded = before; Ending = Day >= LastDay ? Ending.Survived : Ending.None; return true; }
@@ -95,10 +98,10 @@ public sealed partial class Run
 	{
 		Energy = Math.Clamp( Energy / 2 + (Wounded ? 3 : 5) - tired - (Nerves <= 3 ? 1 : 0), 1, MaxEnergy ); tired = 0; Money = Math.Max( 0, Money - Price( s ) ); reserved = Protection[0]; agencyAngry = false; askedTonight = 0; if ( s.Strength == 46 ) GuardNights++;
 		if ( CatHere && CatSick ) CatDies( sawHerOff ? Gisela.GoneWarm : Gisela.GoneAlone ); else if ( CatHere && Day >= Agent.SecondDay - 1 && Chance( CatHungry ? .4 : .16 ) ) CatDies( Gisela.GoneOld );
-		if ( Threat >= 100 ) { Ending = Ending.Overrun; return "Sie rufen die Agentur an. Es klingelt. Es klingelt im Flur."; }
+		StoodTonight = false; if ( Threat >= 100 ) { Ending = Ending.Overrun; return "Sie rufen die Agentur an. Es klingelt. Es klingelt im Flur."; }
 		if ( HumansLeft <= 0 && Alive < 8 ) { Ending = Ending.Survived; return "Morgen macht der Laden nicht auf. Es gibt niemanden mehr, der es bemerken würde. Sie packen den Aktenkoffer."; }
 		if ( !Late && Loose * 4 > Alive * 3 ) { Ending = Ending.Overrun; return "Sie sehen aus dem Fenster. In jedem Haus steht jemand und winkt. Alle im selben Takt."; }
-		catCame = CatTonight = Day >= 2 && ColleagueHere && !CatDead && !CatHere && !LarryStays && !(vetDay > 0 && !vetPaid) && Chance( colleagueWalker ? .8 : .2 ); Tonight = s; VisitTonight = rng.NextDouble() < VisitChance; quietNights = VisitTonight ? 0 : quietNights + 1;
-		return DreamTonight ? "Sie schlafen sofort ein." : VisitCount == 0 ? "Sie schlafen schlecht. Dann klopft es." : VisitTonight ? "Es klopft. An der Glastür." : "Eine stille Nacht. Nur einmal geht jemand langsam am Fenster vorbei.";
+		catCame = CatTonight = Day >= 2 && ColleagueHere && !CatDead && !CatHere && !LarryStays && !(vetDay > 0 && !vetPaid) && Chance( colleagueWalker ? .8 : .2 ); Tonight = s; VisitTonight = rng.NextDouble() < VisitChance; quietNights = VisitTonight ? 0 : quietNights + 1; DecideParalysis();
+		return DreamTonight || ParalysisTonight ? "Sie schlafen sofort ein." : VisitCount == 0 ? "Sie schlafen schlecht. Dann klopft es." : VisitTonight ? "Es klopft. An der Glastür." : "Eine stille Nacht. Nur einmal geht jemand langsam am Fenster vorbei.";
 	}
 }

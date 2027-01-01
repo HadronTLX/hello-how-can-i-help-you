@@ -53,9 +53,9 @@ public sealed class StreetView : Component
 	public HomeState StateOf( string id ) => R is null ? HomeState.Lit : id == "larry" ? R.LarryHouse : R.HouseOf( id );
 
 	/// <summary>Welches Haus liegt in der Bildmitte?</summary>
-	public HouseCard Aimed( Vector3 eye, Vector3 forward )
+	public HouseCard Aimed( Vector3 eye, Vector3 forward, float cone = .985f )
 	{
-		HouseCard best = null; var bestDot = .985f;
+		HouseCard best = null; var bestDot = cone;
 		foreach ( var h in Houses ) { if ( !h.IsValid() ) continue; var dot = forward.Dot( (h.WorldPosition + Vector3.Up * 70 - eye).Normal ); if ( dot > bestDot ) { bestDot = dot; best = h; } }
 		return best;
 	}
@@ -83,7 +83,7 @@ public sealed class StreetView : Component
 			refresh = 0;
 			foreach ( var h in Houses ) if ( h.IsValid() && h.Sprite.IsValid() ) h.Sprite.Image = $"textures/houses/{h.House}_{(h.Fixed.Length > 0 ? h.Fixed : Look( StateOf( h.House ) ))}.png";
 			if ( MathF.Abs( d - shownDecay ) > .01f ) { shownDecay = d; foreach ( var x in decay ) if ( x.IsValid() ) x.GameObject.Enabled = d >= x.From && d < x.Until; }
-			if ( Sky.IsValid() ) Sky.Tint = Color.Lerp( new Color( .45f, .45f, .5f ), new Color( .42f, .16f, .11f ), d );
+			if ( Sky.IsValid() ) Sky.Tint = Color.Lerp( new Color( .45f, .45f, .5f ), new Color( .42f, .16f, .11f ), d ) * (G.Phase == Phase.Walk ? .22f : 1);
 		}
 		// Laternen sterben von außen nach innen; ohne Dirk flackert der Rest
 		var broken = R is not null && R.Gone.Contains( "monteur" );
@@ -95,7 +95,7 @@ public sealed class StreetView : Component
 		Walk( d, night ); Cars( night );
 		if ( Fire.IsValid() ) Fire.LightColor = new Color( 1, .42f, .12f ) * (3.4f + MathF.Sin( Time.Now * 13 ) * .5f + MathF.Sin( Time.Now * 7.7f ) * .6f);
 		if ( Barrel.IsValid() ) Barrel.Size = new Vector2( 46, 46 + MathF.Sin( Time.Now * 9 ) * 1.6f );
-		if ( Anton.IsValid() ) { var day = R?.Day ?? 1; Anton.Enabled = day < 7; }
+		if ( Anton.IsValid() ) { var day = R?.Day ?? 1; Anton.Enabled = day < 7 && G.Phase != Phase.Walk; }
 	}
 
 	void Walk( float d, bool night )

@@ -40,6 +40,13 @@ public sealed class ShopPlayer : Component
 	/// <summary>Unbemerkt auf die langen Treppen wechseln: gleiche Stelle, nur tiefer.</summary>
 	public void EnterEndless() { var before = Feet; Endless = true; Feet = Resolve( Feet ); Camera.WorldPosition += Feet - before; }
 
+	/// <summary>Fläche draußen, auf der man gerade läuft, oder nichts.</summary>
+	public (Vector2 Min, Vector2 Max)? Outside { get; set; }
+	/// <summary>Fremder Blick: Fernglas, Bett. Solange das gesetzt ist, läuft und zielt man nicht.</summary>
+	public Vector3? EyeAt { get; set; }
+	public float EyeSpeed { get; set; } = 8; Rotation eyeTurn; float eyeFov;
+	public void See( Vector3 at, Rotation turn, float fov ) { EyeAt = at; eyeTurn = turn; eyeFov = fov; }
+
 	/// <summary>Dinge, mit denen man etwas tun kann. Türmitte, Bildschirm, Kasse, Fenster, Matratze.</summary>
 	public List<Target> Targets { get; } = new()
 	{
@@ -59,6 +66,9 @@ public sealed class ShopPlayer : Component
 		new( "puzzle", new( 109, -548, 160 ), 95, .92f ),
 		new( "radio", new( -60, -466, 160 ), 80, .93f ),
 		new( "cat", new( 0, 0, -9999 ), 125, .86f ),
+		new( "wanne", new( 150, -404, 138 ), 88, .86f ),
+		new( "brief", new( -52, -520, 152 ), 78, .86f ),
+		new( "fund", new( 0, 0, -9999 ), 105, .90f ),
 		new( "karton", new( 36, -632, 130 ), 80, .92f ),
 	};
 
@@ -73,12 +83,12 @@ public sealed class ShopPlayer : Component
 	const float StairStart = -226, StairEnd = -386;
 	/// <summary>Bodenhöhe: Laden unten, dann die Treppe, dann die Wohnung.</summary>
 	public static float Ground( Vector3 p ) => MathX.Clamp( (StairStart - p.y) / (StairStart - StairEnd), 0, 1 ) * Upstairs;
-	public bool IsUpstairs => Feet.y < StairEnd + 10;
+	public bool IsUpstairs => Feet.y < StairEnd + 10 && Outside is null;
 
-	List<Blocker> blockers = new(); float bob, stepAt; Vector3 velocity;
-	protected override void OnStart() => blockers = Scene.GetAllComponents<Blocker>().ToList();
+	List<Blocker> blockers = new(); List<ShopDoor> doors = new(); float bob, stepAt; Vector3 velocity;
+	protected override void OnStart() { blockers = Scene.GetAllComponents<Blocker>().ToList(); doors = Scene.GetAllComponents<ShopDoor>().Where( x => x.WorldPosition.z > -100 ).ToList(); }
 
-	public void SitDown() { AtCounter = true; Endless = false; Zoom = false; Aim = ""; }
+	public void SitDown() { AtCounter = true; EyeAt = null; Outside = null; Endless = false; Zoom = false; Aim = ""; }
 	public void StandUp( Vector3? feet = null, Angles? look = null )
 	{
 		if ( AtCounter ) Look = look ?? Camera.WorldRotation.Angles().WithRoll( 0 );
@@ -88,9 +98,11 @@ public sealed class ShopPlayer : Component
 
 	Vector3 Resolve( Vector3 p )
 	{
+		if ( Outside is { } o ) return new Vector3( MathX.Clamp( p.x, o.Min.x, o.Max.x ), MathX.Clamp( p.y, o.Min.y, o.Max.y ), 0 );
 		if ( Endless ) { var y = MathX.Clamp( p.y, StairsHaunt.Top, 200 ); return new Vector3( MathX.Clamp( p.x, -3, 16 ), y, StairsHaunt.Height( y ) ); }
 		if ( Avoid is { } a && (p - a).WithZ( 0 ) is var off && off.Length < 40 ) p = (a + (off.Length > .5f ? off.Normal : Vector3.Right) * 40).WithZ( 0 );
 		for ( var i = 0; i < 3; i++ ) foreach ( var b in blockers ) if ( b.IsValid() && b.Active ) p = b.Push( p, Radius );
+		foreach ( var d in doors ) if ( d.IsValid() ) p = d.Push( p, 9 );
 		return new Vector3( MathX.Clamp( p.x, RoomMin.x + Radius, RoomMax.x - Radius ), MathX.Clamp( p.y, RoomMin.y + Radius, RoomMax.y - Radius ), Ground( p ) );
 	}
 
@@ -116,6 +128,11 @@ public sealed class ShopPlayer : Component
 	public void Tick( bool free, Angles counterLook, float counterFov, float roll )
 	{
 		var sway = new Angles( MathF.Sin( Time.Now * .6f ) * .25f, MathF.Sin( Time.Now * .43f ) * .35f, roll );
+		if ( EyeAt is { } see )
+		{
+			Mouse.Visibility = MouseVisibility.Hidden; Aim = ""; velocity = 0; var k = MathX.Clamp( Time.Delta * EyeSpeed, 0, 1 );
+			Camera.WorldPosition = Vector3.Lerp( Camera.WorldPosition, see, k ); Camera.WorldRotation = Rotation.Slerp( Camera.WorldRotation, eyeTurn, k ); Camera.FieldOfView = MathX.Lerp( Camera.FieldOfView, eyeFov, k ); return;
+		}
 		if ( AtCounter )
 		{
 			if ( free && Input.AnalogMove.Length > .1f ) { StandUp(); return; }

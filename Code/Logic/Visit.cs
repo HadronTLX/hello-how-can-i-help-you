@@ -30,5 +30,12 @@ public sealed class Visit
 	/// <summary>Hat heute wirklich viel zu erzählen.</summary>
 	public bool Rambles => Mood == Mood.Chatty && global::Rambles.All.ContainsKey( Person.Id );
 	public string MoodText => Angry ? "wütend" : !Unmoved && Annoyance >= Patience - 1 ? "gereizt" : Mood switch { Mood.Hurry => "in Eile", Mood.Normal => "ansprechbar", _ => Rambles ? "sehr redselig" : "gesprächig" };
-	public int Total => Cart.Sum( x => x.Product.Price );
+	/// <summary>Preisaufschlag des Tages.</summary>
+	public float Factor = 1;
+	public int PriceOf( CartItem c ) => (int)MathF.Round( c.Product.Price * Factor / 10 ) * 10;
+	public int Total => Cart.Sum( PriceOf );
+	/// <summary>Am Ende der Nerven: sieht verdächtig aus und ist es nicht.</summary>
+	public Breakdown Breakdown;
+	/// <summary>Dry = weint nicht, Cold = bereut nichts, Poor = musste etwas dalassen.</summary>
+	public bool Dry, Cold, Poor, Pleaded;
 }

@@ -25,6 +25,6 @@ public sealed partial class Run
 	public List<string> Relics { get; } = new();
 	bool filmSeen; public int FilmNights { get; private set; } public bool FilmSeen => filmSeen;
 	/// <summary>Immer derselbe Film. Etwas Vertrautes. Gibt den Text zum Ende.</summary>
-	public string WatchFilm() { if ( !filmSeen ) { filmSeen = true; FilmNights++; Nerve( 1 ); } return Lore.FilmEnd[Math.Clamp( FilmNights - 1, 0, Lore.FilmEnd.Length - 1 )]; }
-	public void Breathe() => Nerve( 1 );
+	public string WatchFilm() { if ( !filmSeen && Spend() ) { filmSeen = true; FilmNights++; Nerve( 1 ); } return Lore.FilmEnd[Math.Clamp( FilmNights - 1, 0, Lore.FilmEnd.Length - 1 )]; }
+	public void Breathe() { if ( Spend() ) Nerve( 1 ); }
 }

@@ -1,4 +1,4 @@
-public enum Phase { Title, Visit, Dream, Cat, Day, Night, Sleeping, Epilogue, Ending }
+public enum Phase { Title, Visit, Dream, Cat, Day, Night, Sleeping, Epilogue, Ending, Paralysis, Walk }
 
 /// <summary>Zustandsmaschine des Spiels. Verbindet Regeln (Run), Welt und UI.</summary>
 [Title( "Shop Game" ), Category( "Laden" )]
@@ -22,6 +22,13 @@ public sealed class ShopGame : Component
 	[Property] public PngSprite Cat { get; set; }
 	/// <summary>Gisela, wenn sie bei einem wohnt.</summary>
 	[Property] public CatActor House { get; set; }
+	[Property] public Binoculars Glasses { get; set; }
+	[Property] public Watcher Watcher { get; set; }
+	[Property] public SleepParalysis Sleeper { get; set; }
+	[Property] public CatWalk Follow { get; set; }
+	[Property] public StreetCam Cam { get; set; }
+	/// <summary>Was vom Vorgänger übrig ist und heute Abend zu finden wäre.</summary>
+	[Property] public PngSprite Leftover { get; set; }
 	[Property] public GameObject ItemRoot { get; set; }
 	/// <summary>Alles unter diesem Objekt mit dem Tag "shoplight" (Lichter, Leuchtröhren) wird gedimmt und flackert.</summary>
 	[Property] public GameObject RoomRoot { get; set; }
@@ -59,11 +66,11 @@ public sealed class ShopGame : Component
 	/// <summary>Morgens, bevor die Tür aufgeschlossen ist.</summary>
 	public bool ShopClosed => Phase == Phase.Day && step == Step.Preparing;
 	public bool Walking => Player.IsValid() && !Player.AtCounter;
-	public bool Playing => Phase is Phase.Day or Phase.Night or Phase.Visit or Phase.Dream or Phase.Cat;
+	public bool Playing => Phase is Phase.Day or Phase.Night or Phase.Visit or Phase.Dream or Phase.Cat or Phase.Paralysis or Phase.Walk;
 	public bool BookOpen { get; set; }
 	public bool WatchingTv => Walking && Player.Aim == "tv";
 
-	enum Step { Preparing, None, Approaching, AtDoor, Arriving, Talking, Going, Arrest, Aftermath, Trouble, AgentComing, AgentTalk, AgentLeaving, Closing }
+	enum Step { Preparing, None, Approaching, AtDoor, Arriving, Talking, Going, Plea, Confess, Arrest, Aftermath, Trouble, AgentComing, AgentTalk, AgentLeaving, Closing }
 	Step step; TimeSince stepTime, phaseTime, lineTime, tvTime; TimeUntil flicker, bannerUntil;
 	int index, tvSlot, lastBlip; float typed, light = 1, red; SoundHandle ambience; string ambienceName;
 	readonly Dictionary<Light, Color> lights = new(); readonly Dictionary<RoomBox, Color> tubes = new();
@@ -85,12 +92,12 @@ public sealed class ShopGame : Component
 	// ------------------------------------------------------------ Eingaben (UI)
 	public void NewGame( int? seed = null )
 	{
-		Run = new Run( seed ?? Game.Random.Int( 1, 1000000 ) ); Visit = null; ClearItems(); Customer.Hide(); ClosePanels(); Visitor.End(); Coworker.Away(); Player.SitDown(); done = 0; Shelf.Refill(); Train.End(); Menu.SkipIntro(); Menu.Close(); BeginDay();
+		Run = new Run( seed ?? Game.Random.Int( 1, 1000000 ) ); Visit = null; ClearItems(); Customer.Hide(); ClosePanels(); Visitor.End(); Coworker.Away(); Player.SitDown(); done = 0; Shelf.Refill(); Train.End(); Follow.End(); Sleeper.End(); Cam.Close(); scene = null; Menu.SkipIntro(); Menu.Close(); BeginDay();
 	}
 
-	void ClosePanels() { BookOpen = false; ReadingLetter = false; LaptopOpen = false; TalkMenu = false; StopInspect(); Trouble = null; TroubleResult = ""; }
+	void ClosePanels() { if ( Glasses.InUse ) Glasses.Stop(); Cam.Close(); BookOpen = false; ReadingLetter = false; LaptopOpen = false; TalkMenu = false; StopInspect(); Trouble = null; TroubleResult = ""; }
 	/// <summary>Verdeckt gerade etwas den Bildschirm, sodass man nicht laufen kann?</summary>
-	bool Covered => Menu.Open || LaptopOpen || ReadingLetter || Trouble is not null || (BookOpen && Player.AtCounter);
+	bool Covered => Menu.Open || Vision is not null || Glasses.InUse || Cam.Open || LaptopOpen || ReadingLetter || Trouble is not null || (BookOpen && Player.AtCounter);
 
 	public void Ask( CartItem item )
 	{
@@ -162,7 +169,7 @@ public sealed class ShopGame : Component
 	}
 	void UpdateInspect()
 	{
-		if ( !InspectMode ) { Player.Lean = 0; return; }
+		if ( !InspectMode ) { Player.Lean = Pleading || Confessing ? .6f : 0; return; }
 		if ( !CanAct || Player.IsValid() && !Player.AtCounter ) { StopInspect(); return; }
 		Player.Lean = 1; if ( Looking is not { } p || Revealed ) return;
 		var hold = Holding || Input.Keyboard.Down( "space" ) || Controls.HoldCloser; Closeness = MathX.Clamp( Closeness + Time.Delta * (hold ? .42f : -.7f), 0, 1 );
@@ -175,7 +182,7 @@ public sealed class ShopGame : Component
 
 	// ---- Laptop in der Küche
 	public bool LaptopOpen { get; private set; }
-	public void ToggleLaptop() { LaptopOpen = !LaptopOpen; Sfx.Play( "beep", .25f ); }
+	public void ToggleLaptop() { Cam.Close(); LaptopOpen = !LaptopOpen; Sfx.Play( "beep", .25f ); }
 	public void Order( Offer o ) { if ( !Run.CanOrder( o ) ) return; Run.Order( o ); Sfx.Play( "register", .5f ); }
 
 	// ---- Etwas kommt dazwischen
@@ -199,18 +206,68 @@ public sealed class ShopGame : Component
 		talk = null; whisper = ""; ClearItems(); SetStep( Step.Going );
 	}
 
+	/// <summary>Wo die Sachen des Vorgängers liegen: Stelle, Größe, feste Richtung oder zum Spieler gedreht.</summary>
+	static readonly Dictionary<string, (Vector3 At, float Size, float? Yaw)> Places = new()
+	{
+		["spind"] = (new( 84.5f, -516, 168 ), 30, 0), ["unterm_tisch"] = (new( 66, -470, 125 ), 11, null), ["bettwand"] = (new( -70.2f, -566, 176 ), 30, 180), ["bild"] = (new( 109, -596, 176 ), 15, 0), ["film"] = (new( 82, -621, 149.5f ), 9, null), ["nachttisch"] = (new( -45, -527, 154 ), 9, null),
+	};
 	/// <summary>Was nach einer Abholung auf der Theke liegt.</summary>
 	public string LeftBehind { get; private set; } = "";
 	/// <summary>Bild des Fundstücks, leer bei Menschen.</summary>
 	public string RelicImage { get; private set; } = "";
+	/// <summary>Der Finger liegt auf dem Knopf. Die Person merkt es, und das Spiel hält den Atem an. Erst nach dem letzten Satz darf man drücken.</summary>
 	public void Report()
 	{
 		if ( !CanAct || !Run.Briefed || InspectMode ) return;
-		CanAct = false; TalkMenu = false; Run.Report( Visit ); Sfx.Play( "alarm", .6f ); Sfx.Play( "boots", .8f ); red = 1; talk = null; pendingLine = null; whisper = ""; ClearItems(); var home = Town.Of( Visit.Person.Id );
-		if ( Visit.Walker ) { Customer.Show( Visit.Person.Image( "true" ) ); Say( Visit.Person.Name, "Ihr Gesicht. Ich habe es mir gemerkt." ); var relic = Lore.Relics[Visit.Person.Id]; LeftBehind = $"{relic.Name}. {relic.Text}"; RelicImage = $"textures/relics/{Visit.Person.Id}.png"; }
-		else { Customer.Show( Visit.Person.Image( "base" ) ); Say( Visit.Person.Name, home.Words ); LeftBehind = home.Left; RelicImage = ""; }
-		Customer.Take(); SetStep( Step.Arrest );
+		CanAct = false; TalkMenu = false; talk = null; pendingLine = null; whisper = ""; PadNav.Clear(); plea = Run.Plead( Visit ); pleaLine = 0; Customer.Show( Visit.Person.Image( Run.Weeps( Visit ) ? "cry" : "base" ) );
+		Sfx.Play( "lock", .6f, .8f ); Say( Visit.Person.Name, plea[0], Run.PleaNote( Visit ) ); SetStep( Step.Plea );
 	}
+	List<string> plea = new(); int pleaLine;
+	public bool Pleading => Phase == Phase.Day && step == Step.Plea;
+	/// <summary>Alles gesagt. Jetzt muss man sich entscheiden.</summary>
+	public bool PleaOver => Pleading && pleaLine >= plea.Count - 1 && SpeechDone;
+	public void NextPlea()
+	{
+		if ( !Pleading ) return; if ( !SpeechDone ) { typed = Speech.Length; return; } if ( pleaLine >= plea.Count - 1 ) return;
+		pleaLine++; Say( Visit.Person.Name, plea[pleaLine], pleaLine == plea.Count - 1 ? Run.PleaNote( Visit ) : "" ); Sfx.Play( "heart", .35f + pleaLine * .15f, .9f ); Controls.Rumble( .3f, 120 );
+	}
+	/// <summary>Hand wegnehmen.</summary>
+	public void LetGo()
+	{
+		if ( !PleaOver ) return; var t = Run.LetGo( Visit ); ClearItems(); Say( "", "", t ); Sfx.Play( "breath", .4f, 1.2f ); SetStep( Step.Going );
+	}
+	public void PressButton()
+	{
+		if ( !PleaOver ) return; PadNav.Clear();
+		Run.Report( Visit ); Sfx.Play( "alarm", .6f ); red = 1; ClearItems(); var home = Town.Of( Visit.Person.Id );
+		if ( Visit.Walker )
+		{
+			// Skinwalker: die Haut fällt, und er sagt, warum. Erst dann kommen die Männer.
+			Customer.Show( Visit.Person.Image( "true" ) ); Sfx.Play( "stinger", .5f, .8f ); flicker = .5f; words = Run.Confession( Visit ); wordLine = 0; var relic = Lore.Relics[Visit.Person.Id]; LeftBehind = $"{relic.Name}. {relic.Text}"; RelicImage = $"textures/relics/{Visit.Person.Id}.png"; Say( "", "" ); SetStep( Step.Confess ); return;
+		}
+		Say( Visit.Person.Name, home.Words ); LeftBehind = home.Left; RelicImage = ""; Sfx.Play( "boots", .8f ); Customer.Take(); SetStep( Step.Arrest );
+	}
+	List<string> words = new(); int wordLine;
+	public bool Confessing => Phase == Phase.Day && step == Step.Confess;
+	public void NextWord()
+	{
+		if ( !Confessing || stepTime < 1.2f ) return; if ( !SpeechDone ) { typed = Speech.Length; return; }
+		if ( wordLine >= words.Count ) { Sfx.Play( "boots", .8f ); Customer.Take(); Say( "", "" ); SetStep( Step.Arrest ); return; } Say( Visit.Person.Name, words[wordLine++] );
+	}
+
+	/// <summary>Großes 2D-Bild neben dem Gespräch. Monster sind in der Welt aus 3D und im Gespräch gezeichnet.</summary>
+	public string Portrait => Confessing && Customer.Unmasked ? Visit.Person.Image( "true" ) : Phase == Phase.Visit ? Visitor.Portrait : Phase == Phase.Walk && Follow.InTalk ? "textures/people/friend_base.png" : "";
+
+	// ---- Szenen, die der Spiegel auslöst: ganze Bilder mit Text
+	List<Slide> scene; int sceneLine; public TimeSince SinceSlide;
+	public Slide Vision => scene is not null && sceneLine < scene.Count ? scene[sceneLine] : null;
+	void PlayScene( List<Slide> s ) { scene = s; sceneLine = -1; Player.Zoom = false; NextSlide(); }
+	public void NextSlide()
+	{
+		if ( scene is null ) return; if ( sceneLine >= 0 && !SpeechDone ) { typed = Speech.Length; return; } if ( sceneLine >= 0 && SinceSlide < .5f ) return;
+		if ( ++sceneLine >= scene.Count ) { scene = null; Say( "", "" ); return; } SinceSlide = 0; Say( "", scene[sceneLine].Text ); if ( scene[sceneLine].Sound.Length > 0 ) Sfx.Play( scene[sceneLine].Sound, .5f, .9f );
+	}
+	public void FinishSpeech() => typed = Speech.Length;
 	/// <summary>Wartet das Spiel darauf, dass man das Zurückgelassene ansieht?</summary>
 	public bool InAftermath => Phase == Phase.Day && step == Step.Aftermath;
 	public void EndAftermath() { if ( !InAftermath || stepTime < 1 ) return; Visit = null; Say( "", "" ); done++; AfterCustomer(); }
@@ -274,7 +331,7 @@ public sealed class ShopGame : Component
 		NewGame( 7 ); Run.SkipTo( day, true ); Coworker.Away(); Run.CloseShop(); BeginNight(); BuySecurity( global::Run.Protection[2] ); Decide(); GoToSleep(); Run.ForceVisit(); SleepText = ""; Banner = ""; reviewing = true;
 	}
 
-	public void BackToTitle() { Train.End(); reviewing = false; Run = null; Player.SitDown(); ClosePanels(); Cat.Enabled = false; Visitor.End(); Coworker.Away(); Player.SitDown(); Visit = null; Customer.Hide(); SetPhase( Phase.Title ); Menu.Title(); }
+	public void BackToTitle() { Train.End(); Follow.End(); Sleeper.End(); scene = null; reviewing = false; Run = null; Player.SitDown(); ClosePanels(); Cat.Enabled = false; Visitor.End(); Coworker.Away(); Player.SitDown(); Visit = null; Customer.Hide(); SetPhase( Phase.Title ); Menu.Title(); }
 
 	// ------------------------------------------------------------ Ablauf
 	/// <summary>Glastür: morgens einmal aufschließen, danach kommt die Kundschaft von selbst. Nachts steht vielleicht Er davor.</summary>
@@ -292,15 +349,19 @@ public sealed class ShopGame : Component
 		"door" when ShopClosed && Coworker.AtDoor => Coworker.State == CoworkerActor.Step.Outside ? "Mit Larry reden" : "",
 		"coworker" => Coworker.State == CoworkerActor.Step.Teaching ? "Mit Larry reden" : Coworker.State == CoworkerActor.Step.Inside ? "Larry ansprechen" : "",
 		"door" when Guard.CanChat && Phase is Phase.Night or Phase.Cat && Guard.CanChat => "Mit Uwe reden",
-		"film" when Phase == Phase.Night => FilmFrame < 0 ? Run.FilmSeen ? "" : "Den alten Film anmachen (Nerven +1)" : "Weiterschauen",
+		"film" when Phase == Phase.Night => FilmFrame < 0 ? Run.FilmSeen || Run.HoursLeft <= 0 ? "" : "Den alten Film anmachen (Nerven +1)" : "Weiterschauen",
 		"door" => ShopClosed ? "Tür aufschließen und Schicht beginnen" : Phase == Phase.Visit && Visitor.State == NightVisitor.Step.Knocking ? "An die Scheibe treten" : "",
 		"tv" => Player.Zoom ? "Wegsehen" : "Genauer hinsehen",
 		"mirror" => Player.Zoom ? "Wegsehen" : "In den Spiegel sehen",
-		"window" => Player.Zoom ? "Wegsehen" : "Auf die Straße schauen",
+		"window" => "Durch das Fernglas sehen",
+			"cat" when CatCalls => "Gisela folgen",
+			"fund" when Phase == Phase.Night && Run.Hidden is { } h => h.Name + " ansehen",
+			"wanne" when Phase == Phase.Night => Run.CanBathe ? $"Heißes Wasser einlassen (Nerven +1)" : "",
+			"brief" when Phase == Phase.Night => Run.CanWrite ? "Einen Brief an die Mutter schreiben (Nerven +1)" : "",
 			"bedwindow" => Player.Zoom ? "Wegsehen" : "Aus dem Fenster schauen",
 			"laptop" when Phase is Phase.Night or Phase.Day => "Laptop aufklappen",
 			"stove" when Phase == Phase.Night => cooked ? "" : Run.Soups > 0 ? $"Suppe warm machen (+1 Energie, noch {Run.Soups})" : "",
-			"toilet" when Phase == Phase.Night => rested ? "" : "Sitzen und atmen (Nerven +1)",
+			"toilet" when Phase == Phase.Night => rested || Run.HoursLeft <= 0 ? "" : "Sitzen und atmen (Nerven +1)",
 			"cat" when Phase == Phase.Cat && !catLeft => "Gisela hereinlassen",
 			"cat" when Phase == Phase.Night && House.OnBed && Run.CanPet => Run.CatSick ? "Bei Gisela bleiben" : "Gisela streicheln (Nerven +1)",
 			"bed" when Phase == Phase.Cat => "Weiterschlafen",
@@ -310,7 +371,7 @@ public sealed class ShopGame : Component
 	};
 
 	/// <summary>Kleiner Text zu dem, was man gerade ansieht.</summary>
-	public string Sight => !Walking || !Playing ? "" : Stairs.Text.Length > 0 ? Stairs.Text : House.Text.Length > 0 ? House.Text : Mood.Text.Length > 0 ? Mood.Text : Player.Aim switch
+	public string Sight => !Walking || !Playing ? "" : Stairs.Text.Length > 0 ? Stairs.Text : House.Text.Length > 0 ? House.Text : Mood.Text.Length > 0 ? Mood.Text : Watcher.Text.Length > 0 ? Watcher.Text : Player.Aim switch
 	{
 		"film" => FilmText.Length > 0 ? FilmText : Phase == Phase.Night && !Run.FilmSeen ? $"Ein kleiner Fernseher. Es steckt immer dieselbe Kassette darin: '{Lore.FilmTitle}'." : "",
 		"stove" when Phase == Phase.Night && Run.Soups <= 0 && !cooked => "Keine Dosen mehr. Drei Ringe im Staub. Am Laptop kann man neue bestellen.",
@@ -319,13 +380,17 @@ public sealed class ShopGame : Component
 		"door" when Phase == Phase.Day && ShopClosed && Guard.AtPost && !Coworker.AtDoor => Guard.Kind == 2 ? $"Uwe tippt an die Mütze. '{GuardTalk.Morning[Run.Day % GuardTalk.Morning.Length]}'" : "Die vier vom Agentur-Team steigen in einen Wagen ohne Kennzeichen.",
 		"bedwindow" when Phase == Phase.Night && Run.ColdNight => Colleague.RefusedNight,
 		"door" when Phase == Phase.Visit => Visitor.State == NightVisitor.Step.Knocking ? Run.DoubleStage switch { 1 => "Etwas kauert dicht vor der Scheibe.", 2 or 3 => "Er steht dicht vor der Scheibe. Er trägt fast Ihren Kittel.", _ => "Sie stehen dicht vor der Scheibe. Draußen. Und drinnen." } : "",
-		"cat" when Phase == Phase.Night => Speech.Length + Narration.Length > 0 && !Run.CanPet && !Run.CatHungry ? "" : Run.CatSick && Run.CanPet ? Gisela.SickEvening : Run.CatHungry ? Gisela.Hungry : "",
+		"cat" when Phase == Phase.Night && !CatCalls => Speech.Length + Narration.Length > 0 && !Run.CanPet && !Run.CatHungry ? "" : Run.CatSick && Run.CanPet ? Gisela.SickEvening : Run.CatHungry ? Gisela.Hungry : "",
+		"cat" when CatCalls => Run.CatHere ? global::Street.CatWaits : global::Street.CatOutside,
+		"wanne" when Phase == Phase.Night && !(Narration.Length > 0) && !Run.CanBathe => Run.HoursLeft <= 0 ? Evening.Clock[0] : "Das Wasser ist kalt geworden.",
+		"brief" when Phase == Phase.Night && !(Narration.Length > 0) && !Run.CanWrite && Run.HoursLeft <= 0 => Evening.Clock[0],
+		"toilet" or "film" when Phase == Phase.Night && Run.HoursLeft <= 0 && !rested && FilmFrame < 0 && !Run.FilmSeen && Narration.Length == 0 => Evening.Clock[0],
 		"karton" => Run.CatBuried ? Gisela.Box : "",
 		"cat" => catLeft ? "" : Colleague.CatSight,
 		"door" when Phase == Phase.Day && ShopClosed && Coworker.State == CoworkerActor.Step.Outside && Run.CatAtDoor.Length > 0 => Run.CatAtDoor,
 		"door" => Phase == Phase.Day && Visit is not null && step is Step.Approaching or Step.AtDoor && Visit is not null ? $"{Visit.Person.Name} kommt. {Visit.DoorNote}" : "Die Straße ist leer. Eine Laterne brennt.",
 		"mirror" => Player.Zoom ? mirrorText : Run.Wounded ? Mirror.Hurt : Mirror.Glance[Math.Clamp( Run.Guilt, 0, 5 )],
-		"window" or "bedwindow" when Player.Zoom && HouseText().Length > 0 => HouseText(),
+		"bedwindow" when Player.Zoom && HouseText().Length > 0 => HouseText(),
 		"bedwindow" => Town.Anton[Math.Clamp( Run.Day - 1, 0, 6 )],
 		"window" => Run.Gone.Count switch { 0 => "Vier Straßen, zwanzig Häuser. Überall brennt Licht.", < 4 => $"Dunkle Häuser: {Run.Gone.Count}. Man sieht sie sofort. Man sieht nur noch sie.", < 9 => $"Dunkle Häuser: {Run.Gone.Count}. Der Weg dazwischen wird leerer.", _ => $"Dunkle Häuser: {Run.Gone.Count} von 20. In keinem davon hat jemand das Geschirr weggeräumt." },
 		"laptop" => Run.Ordered.Count > 0 ? "Bestellung kommt morgen früh." : "",
@@ -340,7 +405,7 @@ public sealed class ShopGame : Component
 	TimeSince filmTime;
 	void NextFilm()
 	{
-		if ( FilmFrame < 0 && Run.FilmSeen ) return;
+		if ( FilmFrame < 0 && (Run.FilmSeen || Run.HoursLeft <= 0) ) return;
 		if ( FilmFrame >= Lore.Film.Length ) { EndFilm(); return; }
 		FilmFrame++; filmTime = 0; Sfx.Play( FilmFrame == 0 ? "static" : "paper", .25f );
 		FilmText = FilmFrame < Lore.Film.Length ? Lore.Film[FilmFrame] : Run.WatchFilm();
@@ -360,6 +425,9 @@ public sealed class ShopGame : Component
 		Phase.Day when ShopClosed => "Schließen Sie die Glastür auf, um die Schicht zu beginnen.",
 		Phase.Visit when Visitor.State == NightVisitor.Step.Knocking => Stairs.OnStairs || SincePhase > 16 ? "" : Run.VisitCount == 0 ? "3:17 Uhr. Unten klopft etwas an die Glastür." : "3:17 Uhr. Unten klopft jemand an die Glastür.",
 		Phase.Day when CanAct && Walking => "An der Theke wartet Kundschaft.",
+		Phase.Paralysis or Phase.Walk => "",
+		Phase.Night when CatCalls => "Gisela sitzt an der Glastür und wartet auf Sie. Sie können auch einfach ins Bett gehen.",
+		Phase.Night when CanSleep && Player.IsUpstairs => Evening.Clock[Run.HoursLeft] + (Run.Hidden is null ? "" : " Irgendwo hier oben liegt etwas, das nicht Ihnen gehört."),
 		Phase.Night when CanSleep => "Gehen Sie hinauf ins Bett (Tür hinten rechts, Treppe hoch).",
 		Phase.Night when !NewsDone => $"Nachrichten ({NewsIndex + 1}/{News.Count}). An der Kasse: über den Schutz entscheiden.",
 		Phase.Night => "Entscheiden Sie an der Kasse über den Schutz.",
@@ -375,14 +443,19 @@ public sealed class ShopGame : Component
 			case "door": UseDoor(); break;
 			case "film" when Phase == Phase.Night: NextFilm(); break;
 			case "coworker": Coworker.Talk(); break;
-			case "mirror": Player.Zoom = !Player.Zoom; if ( Player.Zoom ) mirrorText = Run.LookInMirror(); break;
+			case "mirror": if ( !Player.Zoom && Phase == Phase.Night && Run.MirrorScene() is { } shown ) { PlayScene( shown ); break; } Player.Zoom = !Player.Zoom; if ( Player.Zoom ) mirrorText = Run.LookInMirror(); break;
+			case "cat" when CatCalls: BeginWalk(); break;
+			case "fund" when Phase == Phase.Night && Run.Hidden is not null: { var f = Run.Find(); Say( "", "", f.Text ); Sfx.Play( f.Image == "kassette" ? "radio" : "paper", .5f ); break; }
+			case "wanne" when Phase == Phase.Night && Run.CanBathe: Say( "", "", Run.Bathe() ); Sfx.Play( "breath", .3f, .8f ); break;
+			case "brief" when Phase == Phase.Night && Run.CanWrite: Say( "", "", Run.Write() ); Sfx.Play( "paper", .6f ); break;
+			case "window": Glasses.Use(); break;
 			case "laptop" when Phase is Phase.Night or Phase.Day: ToggleLaptop(); break;
 			case "stove" when Phase == Phase.Night && !cooked && Run.Soups > 0: cooked = true; Run.Soup(); Say( "", "", "Dosensuppe. Sie essen im Stehen. Der Löffel klingt sehr laut." ); break;
-			case "toilet" when Phase == Phase.Night && !rested: rested = true; Run.Breathe(); Say( "", "", "Der einzige Raum, in dem nie jemand geklopft hat. Sie zählen die Kacheln. Es sind so viele wie gestern." ); break;
+			case "toilet" when Phase == Phase.Night && !rested && Run.HoursLeft > 0: rested = true; Run.Breathe(); Say( "", "", "Der einzige Raum, in dem nie jemand geklopft hat. Sie zählen die Kacheln. Es sind so viele wie gestern." ); break;
 			case "cat" when Phase == Phase.Cat && !catLeft: catLeft = true; catTime = 0; Run.SawCat(); Run.LetCatIn(); Visitor.Door.SetOpen( true ); Sfx.Play( "meow", .6f ); Say( "", "", Gisela.LetIn ); break;
 			case "cat" when Phase == Phase.Night && House.OnBed && Run.CanPet: { var sick = Run.CatSick; Say( "", "", Run.PetCat() ); Sfx.Play( "purr", sick ? .3f : .7f, sick ? .85f : 1 ); break; }
 			case "bed" when Phase == Phase.Cat: EndCat( catLeft ? "Sie schlafen nicht mehr ein." : Colleague.CatIgnored ); break;
-			case "tv" or "window" or "bedwindow": Player.Zoom = !Player.Zoom; break;
+			case "tv" or "bedwindow": Player.Zoom = !Player.Zoom; break;
 			case "counter": Player.SitDown(); break;
 			case "bed": GoToSleep(); break;
 		}
@@ -407,6 +480,13 @@ public sealed class ShopGame : Component
 	{
 		SetPhase( Phase.Dream ); Say( "", "" ); Tv = new( "static0", "", "" ); Player.SitDown(); Player.StandUp( new Vector3( -20, -575, 0 ), new Angles( 2, -8, 0 ) ); Coworker.BeginDream(); Mood.Begin( Run, true );
 	}
+	/// <summary>Sitzt Gisela an der Glastür und will, dass man mitkommt?</summary>
+	public bool CatCalls => Phase == Phase.Night && Decided && Run.CatLeads && !Player.AtCounter && !Player.IsUpstairs;   // oben liegt sie auf dem Bett wie immer
+	void BeginWalk() { EndFilm(); SetPhase( Phase.Walk ); Visitor.Door.SetOpen( true ); Sfx.Play( "doorbell", .3f, .8f ); Follow.Begin(); }
+	/// <summary>Zurück in der Wohnung. Jemand war da.</summary>
+	public void EndWalk() { Visitor.Door.SetOpen( false ); SetPhase( Phase.Night ); Player.SitDown(); Player.StandUp( new Vector3( 14, -540, 0 ), new Angles( 14, -110, 0 ) ); Say( "", "", global::Street.Home ); }
+	void BeginParalysis() { SetPhase( Phase.Paralysis ); Say( "", "" ); Tv = new( "static0", "", "" ); Player.SitDown(); Player.StandUp( new Vector3( 10, -575, 0 ), new Angles( 2, 20, 0 ) ); Mood.Begin( Run, true ); Sleeper.Begin(); }
+	public void EndParalysis( bool reached ) { SleepText = Run.EndParalysis( reached ); Say( "", "" ); SetPhase( Phase.Sleeping ); }
 	/// <summary>Gisela kratzt an der Tür. Wer nachsieht, weiß morgen mehr über Larry.</summary>
 	void BeginCat()
 	{
@@ -434,7 +514,7 @@ public sealed class ShopGame : Component
 	/// <summary>Was Larry einem gerade zuruft: am ersten Tag Tipps, später ein Flüstern.</summary>
 	public string Tip { get { var t = CurrentTip; if ( t != tipText ) { tipText = t; tipTime = 0; } return tipTime < 5 + t.Length * .06f ? t : ""; } }
 	string tipText = ""; TimeSince tipTime;
-	string CurrentTip => Phase != Phase.Day || Coworker.State != CoworkerActor.Step.Inside || InspectMode || AgentHere || step is Step.AgentComing or Step.Arrest or Step.Aftermath || Trouble is not null ? "" : Run.Day == 1 && tip >= 0 && tip < Colleague.Tips.Length ? Colleague.Tips[tip] : whisper;
+	string CurrentTip => Phase != Phase.Day || Coworker.State != CoworkerActor.Step.Inside || InspectMode || AgentHere || step is Step.AgentComing or Step.Plea or Step.Confess or Step.Arrest or Step.Aftermath || Trouble is not null ? "" : Run.Day == 1 && tip >= 0 && tip < Colleague.Tips.Length ? Colleague.Tips[tip] : whisper;
 	void UpdateTip()
 	{
 		if ( Run.Day != 1 || Visit is null ) return;
@@ -464,9 +544,9 @@ public sealed class ShopGame : Component
 			case Phase.Epilogue: if ( Train.Finished ) SetPhase( Phase.Ending ); break;
 			case Phase.Sleeping when reviewing && Run.VisitTonight is false && phaseTime > 3: BackToTitle(); break;
 			case Phase.Sleeping:
-				if ( phaseTime > 5.5f ) { if ( Run.Ending == Ending.Survived ) { Coworker.Away(); SetPhase( Phase.Epilogue ); Train.Begin( Run ); } else if ( Run.Ending != Ending.None ) SetPhase( Phase.Ending ); else if ( Run.DreamTonight ) BeginDream(); else if ( Run.VisitTonight ) BeginVisit(); else if ( Run.CatTonight ) BeginCat(); else BeginDay(); }
+				if ( phaseTime > 5.5f ) { if ( Run.Ending == Ending.Survived ) { Coworker.Away(); SetPhase( Phase.Epilogue ); Train.Begin( Run ); } else if ( Run.Ending != Ending.None ) SetPhase( Phase.Ending ); else if ( Run.DreamTonight ) BeginDream(); else if ( Run.ParalysisTonight ) BeginParalysis(); else if ( Run.VisitTonight ) BeginVisit(); else if ( Run.CatTonight ) BeginCat(); else BeginDay(); }
 				break;
-			case Phase.Title or Phase.Ending or Phase.Visit or Phase.Dream: if ( tvTime > .12f ) { tvTime = 0; Tv = new( $"static{tvSlot++ % 3}", "", "" ); } break;
+			case Phase.Title or Phase.Ending or Phase.Visit or Phase.Dream or Phase.Paralysis: if ( tvTime > .12f ) { tvTime = 0; Tv = new( $"static{tvSlot++ % 3}", "", "" ); } break;
 		}
 		UpdateLook(); PadKeys(); Keys();
 	}
@@ -482,6 +562,8 @@ public sealed class ShopGame : Component
 				if ( Customer.State == CustomerVisual.Move.Standing ) { agentLine = 0; Say( "Mann im Anzug", AgentLines[0], Run.CatHere && Run.Briefed ? Gisela.AgentGlare : "" ); SetStep( Step.AgentTalk ); }
 				break;
 			case Step.AgentLeaving when stepTime > CustomerVisual.LeaveTime + 2.5f: Customer.Hide(); Say( "", "" ); SetStep( Step.None ); break;
+			case Step.Confess when stepTime > .7f && !Customer.Unmasked: Customer.Unmask( Visit.Cold ? 1 : 0 ); flicker = .25f; Sfx.Play( "static", .5f ); NextWord(); break;
+			case Step.Confess when stepTime > 1.3f && wordLine == 0: NextWord(); break;
 			case Step.Arrest when stepTime > CustomerVisual.TakeTime + .3f:
 				Customer.Hide(); if ( !Visit.Walker ) Sfx.Play( "lament", .8f ); Say( "", "", LeftBehind ); SetStep( Step.Aftermath );
 				break;
@@ -574,6 +656,8 @@ public sealed class ShopGame : Component
 		if ( Menu.Open || Phase == Phase.Ending ) { PadNav.Move( true, Menu.Open || SincePhase > 1.5f ); if ( a ) PadNav.Click(); else if ( b ) Menu.Back(); return; }
 		if ( Phase == Phase.Epilogue ) { if ( a && SpeechDone ) Train.Next(); return; }
 		if ( !Playing ) return;
+		if ( PleaOver || Phase == Phase.Walk && Follow.State == CatWalk.Step.Choosing ) { PadNav.Move( true ); if ( a && PadNav.Has ) PadNav.Click(); return; }
+		if ( Onward( a, b, _ => false ) ) return;
 		if ( ReadingLetter ) { if ( a || b || book ) ReadLetter( false ); return; }
 		if ( LaptopOpen ) { PadNav.Move( true ); if ( a ) PadNav.Click(); else if ( b || book ) ToggleLaptop(); return; }
 		if ( Trouble is not null ) { if ( TroubleResult.Length > 0 ) { if ( a ) EndTrouble(); return; } PadNav.Move( true ); if ( a ) PadNav.Click(); return; }
@@ -609,8 +693,21 @@ public sealed class ShopGame : Component
 		if ( Controls.X ) Serve(); else if ( Controls.Y ) Talk(); else if ( Controls.LB ) ToggleInspect();
 	}
 
+	/// <summary>Eine Taste für alles, was nur "weiter" heißt: Szene, Fernglas, Kamera, Bitten, Geständnis, Gespräch auf der Straße.</summary>
+	bool Onward( bool next, bool back, Func<int, bool> number )
+	{
+		if ( Vision is not null ) { if ( next ) NextSlide(); return true; }
+		if ( Glasses.InUse ) { if ( back ) Glasses.Stop(); else if ( next ) { if ( Glasses.State == Binoculars.Mode.Free ) Glasses.Stop(); else Glasses.Next(); } return true; }
+		if ( Cam.Open ) { if ( back ) Cam.Close(); else if ( next ) Cam.Next(); return true; }
+		if ( Pleading ) { if ( PleaOver && number( 1 ) ) LetGo(); else if ( PleaOver && number( 2 ) ) PressButton(); else if ( next && !PleaOver ) NextPlea(); return true; }
+		if ( Confessing ) { if ( next ) NextWord(); return true; }
+		if ( Phase == Phase.Walk && Follow.Busy ) { if ( Follow.State == CatWalk.Step.Choosing ) { for ( var i = 0; i < 3; i++ ) if ( number( i + 1 ) ) { Follow.Choose( i ); break; } } else if ( next ) Follow.Next(); return true; }
+		return Phase is Phase.Walk or Phase.Paralysis;
+	}
+
 	void Keys()
 	{
+		if ( Playing && Onward( Input.Keyboard.Pressed( "space" ) || Input.Keyboard.Pressed( "e" ) || !Pleading && Follow.State != CatWalk.Step.Choosing && Input.Pressed( "attack1" ), Input.Keyboard.Pressed( "tab" ) || Input.Pressed( "attack2" ), n => Input.Keyboard.Pressed( $"{n}" ) ) ) return;
 		if ( Phase == Phase.Epilogue && (Input.Keyboard.Pressed( "space" ) || Input.Keyboard.Pressed( "e" ) || Input.Pressed( "attack1" )) ) { if ( SpeechDone ) Train.Next(); return; }
 		if ( !Playing ) return;
 		var next = Input.Keyboard.Pressed( "space" ) || Input.Keyboard.Pressed( "e" );
@@ -655,10 +752,10 @@ public sealed class ShopGame : Component
 	void UpdateLook()
 	{
 		// Licht: Tag = Neon mit seltenem Flackern, Nacht = nur Fernseher
-		var target = Phase == Phase.Day ? 1f : Phase == Phase.Night ? .22f : Phase is Phase.Visit or Phase.Cat ? .055f : Phase == Phase.Dream ? .05f : Phase == Phase.Title ? .3f : .12f;
+		var target = Phase == Phase.Day ? 1f : Phase == Phase.Night ? .22f : Phase is Phase.Visit or Phase.Cat ? .055f : Phase is Phase.Dream or Phase.Paralysis or Phase.Walk ? .05f : Phase == Phase.Title ? .3f : .12f;
 		light = MathX.Lerp( light, target, Time.Delta * 2 );
 		if ( Phase == Phase.Day && flicker && Game.Random.Float() < Time.Delta * (.04f + Run.Threat * .0015f) ) flicker = .25f;
-		var l = light * (!flicker && Game.Random.Float() < .5f ? .35f : 1);
+		var l = light * (Pleading ? .42f : Confessing ? .6f : 1) * (!flicker && Game.Random.Float() < .5f ? .35f : 1);
 		red = MathX.Clamp( red - Time.Delta * .4f, 0, 1 );
 		var pulse = red * (.6f + .4f * MathF.Sin( Time.Now * 12 ));
 		var mul = new Color( l * (1 + pulse * .5f), l * (1 - pulse * .75f), l * (1 - pulse * .75f) );
@@ -667,16 +764,19 @@ public sealed class ShopGame : Component
 		foreach ( var (s, c) in lights ) if ( s.IsValid() ) s.LightColor = new Color( c.r * mul.r, c.g * mul.g, c.b * mul.b, 1 );
 		foreach ( var (s, c) in tubes ) if ( s.IsValid() ) s.SetTint( new Color( c.r * mul.r, c.g * mul.g, c.b * mul.b, 1 ) );
 
-		var a = Phase == Phase.Title ? TitleAngles : InspectMode ? new Angles( 1, 8.2f, 0 ) : Phase == Phase.Day ? DayAngles : NightAngles;
+		var a = Phase == Phase.Title ? TitleAngles : InspectMode || Pleading || Confessing ? new Angles( 1, 8.2f, 0 ) : Phase == Phase.Day ? DayAngles : NightAngles;
 		Player.Avoid = Customer.State is CustomerVisual.Move.Entering or CustomerVisual.Move.Leaving or CustomerVisual.Move.Standing ? Customer.Sprite.WorldPosition.WithZ( 0 ) : null;
 		Player.MoveTarget( "coworker", Coworker.State is CoworkerActor.Step.Teaching or CoworkerActor.Step.Inside ? Coworker.Position + Vector3.Up * 16 : new Vector3( 0, 0, -9999 ) );
 		Player.MoveTarget( "door", Phase == Phase.Cat && !catLeft ? new Vector3( 0, 0, -9999 ) : new Vector3( 184, 88, 52 ) );   // sonst verdeckt die Tür die Katze
-		Player.MoveTarget( "cat", Phase == Phase.Cat && !catLeft ? new Vector3( 192, 86, 36 ) : Phase == Phase.Night && House.OnBed ? House.Position + Vector3.Up * 8 : new Vector3( 0, 0, -9999 ) ); if ( Phase != Phase.Cat && Cat.IsValid() ) Cat.Enabled = false;
+		var fund = Phase == Phase.Night && Player.IsUpstairs ? Run.Hidden : null; var spot = fund is null ? new Vector3( 0, 0, -9999 ) : Places.GetValueOrDefault( fund.Place ).At; Player.MoveTarget( "fund", spot );
+		if ( Leftover.IsValid() ) { Leftover.Enabled = fund is not null; if ( fund is not null ) { var (at, size, flat) = Places.GetValueOrDefault( fund.Place ); Leftover.Image = $"textures/home/vor_{fund.Image}.png"; Leftover.Size = size; Leftover.WorldPosition = at; Leftover.WorldRotation = flat is { } f ? Rotation.FromYaw( f ) : CatActor.Facing( at, Camera.WorldPosition ); } }
+		Player.MoveTarget( "cat", CatCalls ? Run.CatHere ? new Vector3( 166, 92, 12 ) : new Vector3( 192, 86, 20 ) : Phase == Phase.Cat && !catLeft ? new Vector3( 192, 86, 36 ) : Phase == Phase.Night && House.OnBed ? House.Position + Vector3.Up * 8 : new Vector3( 0, 0, -9999 ) ); if ( Phase is not (Phase.Cat or Phase.Walk) && Cat.IsValid() ) { Cat.Enabled = CatCalls && !Run.CatHere; if ( Cat.Enabled ) { Cat.Image = "textures/world/gisela_sit.png"; Cat.Size = 23; Cat.Tint = new Color( .7f, .68f, .68f ); Cat.WorldPosition = new Vector3( 199, 86, 11.2f ); Cat.WorldRotation = CatActor.Facing( Cat.WorldPosition, Camera.WorldPosition ); } }
 		if ( Phase == Phase.Epilogue || Phase == Phase.Ending && Train.Riding ) { Mouse.Visibility = MouseVisibility.Visible; ambience?.Stop( 1 ); ambience = null; return; }
-		Player.Tick( Playing && !Covered && !InspectMode, a, Phase == Phase.Title ? TitleFov : InspectMode ? 27 : Phase == Phase.Day ? 70 : 52, Run is { Wounded: true } ? MathF.Sin( Time.Now * .8f ) * 1.2f : 0 );
+		Player.Tick( Playing && !Covered && !InspectMode && !Pleading && !Confessing && !(Phase == Phase.Walk && Follow.Busy), a, Phase == Phase.Title ? TitleFov : InspectMode ? 27 : Pleading || Confessing ? 40 : Phase == Phase.Day ? 70 : 52, Run is { Wounded: true } ? MathF.Sin( Time.Now * .8f ) * 1.2f : 0 );
 		if ( City.IsValid() ) City.SetLit( Run is null ? 1 : 1.05f - Run.Decay );
 
 		var want = Phase == Phase.Day ? "hum" : "night";
+		if ( ambience is { } amb && amb.IsValid() ) amb.Volume = MathX.Lerp( amb.Volume, Pleading ? .02f : .5f, Time.Delta * 4 );   // beim Bitten wird es still
 		if ( ambience is null || ambience.IsStopped || ambienceName != want ) { ambience?.Stop( 1 ); ambience = Sfx.Play( want, .5f ); ambienceName = want; }
 	}
 }

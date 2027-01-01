@@ -15,6 +15,10 @@ public sealed record Security( string Name, string About, int BasePrice, int Str
 ///   Run.Larry.cs: Larry, der echte und der falsche.
 ///   Run.Night.cs: Ladenschluss, Ausbreitung, Schlaf, sein Besuch und die Enden.
 ///   Run.News.cs: Die Nachrichten am Abend.
+///   Run.Mercy.cs: Der Augenblick vor dem Knopf, Geständnisse und Angehörige.
+///   Run.Evening.cs: Zeit am Abend, Preise, der Vorgänger, Haarausfall, Schlaflähmung.
+///   Run.Town.cs: Was Fernglas, Kamera und Spiegel zeigen.
+///   Run.Street.cs: Der Weg hinter Gisela her.
 /// </summary>
 public sealed partial class Run
 {
@@ -94,7 +98,8 @@ public sealed partial class Run
 			v.Unmoved = v.Walker && Chance( .45 );   // manche Skinwalker spielen den Ärger nicht nach
 			if ( !v.Walker && v.Tip == 0 ) v.Tip = HumanTip( v.Person.Id );
 		}
-		troubles.Clear(); if ( Day >= 2 ) troubles.Add( 3 ); if ( Day >= 4 && Chance( .7 ) ) troubles.Add( 6 );
+		foreach ( var v in Today ) { v.Dry = Chance( .22 ); v.Cold = Chance( .2 ); }
+		PriceDay(); troubles.Clear(); if ( Day >= 2 ) troubles.Add( 3 ); if ( Day >= 4 && Chance( .7 ) ) troubles.Add( 6 );
 		guiltToday = 0; deeds.Clear(); stayed = false; asking = false; if ( Late ) foreach ( var v in Today.Where( x => !x.Walker ) ) { if ( v.Mood == Mood.Hurry ) v.Mood = Mood.Normal; v.Patience += 2; if ( Chance( .4 ) ) v.Tip += rng.Next( 2, 7 ) * 100; }
 		if ( Owns( "kamera" ) && Chance( .6 ) ) { var seen = Today.Where( x => x.Walker ).ToList(); if ( seen.Count > 0 ) { var n = Pick( seen ).Person; Rumors.Add( (Day, "Kamera", $"3:41 Uhr. {n.Name} steht vor der eigenen Haustür. Bis 5:20 Uhr.") ); } }
 	}

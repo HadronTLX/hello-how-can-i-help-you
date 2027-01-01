@@ -17,7 +17,7 @@ public sealed partial class Run
 	void CatMovesIn( bool sick = false ) { if ( CatDead ) return; if ( !CatHere ) CatFood = Gisela.StartFood; CatHere = true; CatSick = sick; }
 	/// <summary>Nachts die Tür aufgemacht.</summary>
 	public void LetCatIn() { CatMovesIn(); catNew = true; Nerve( 1 ); }
-	public bool CanPet => CatHere && !petted && !CatHungry;
+	public bool CanPet => CatHere && !petted && !CatHungry && !CatTurnedAway;
 
 	/// <summary>Abends bei ihr sitzen. Wenn sie stirbt, ist das alles, was man tun kann.</summary>
 	public string PetCat()

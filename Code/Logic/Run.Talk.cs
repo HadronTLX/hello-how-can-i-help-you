@@ -87,6 +87,7 @@ public sealed partial class Run
 				break;
 			case Topic.Others: lines.Add( Gossip( v ) ); break;
 			default:
+				if ( v.Breakdown is { } broke ) { lines.AddRange( broke.Story ); Facts.Add( (Day, p.Id, broke.Fact) ); break; }
 				if ( v.Walker && Late ) { lines.AddRange( Pick( Lore.LateWalkerTalks ) ); break; }
 				if ( v.Walker ) { lines.AddRange( Pick( p.WalkerTalks.Length > 0 ? p.WalkerTalks : People.StrangerWalkerTalks ) ); break; }
 				var level = TrustLevel( p.Id ); if ( level >= 2 && !calmed ) { calmed = true; Nerve( 1 ); }

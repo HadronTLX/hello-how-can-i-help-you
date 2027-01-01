@@ -6,6 +6,7 @@ public sealed partial class Run
 	/// <summary>Kommt nach diesem Kunden etwas dazwischen?</summary>
 	public Trouble NextTrouble( int customersDone )
 	{
+		if ( NextSearch( customersDone ) is { } search ) return search; if ( NextConfession( customersDone ) is { } confession ) return confession;
 		if ( PleaDue && customersDone >= Today.Count ) { hadTrouble.Add( "bitte" ); return new( "bitte", "Larry", $"textures/people/larry_base.png", Colleague.Plea, "Den Knopf drücken", "Nein sagen und bei ihm bleiben", 0 ); }
 		if ( asking && ColleagueInside && customersDone < Today.Count )
 		{
@@ -35,6 +36,7 @@ public sealed partial class Run
 	/// <summary>Entscheidung treffen. Gibt zurück, was daraus wird.</summary>
 	public string Settle( Trouble t, bool first )
 	{
+		if ( t.Id.StartsWith( "suche:" ) ) return SettleSearch( t.Id[6..], first ); if ( t.Id.StartsWith( "gestaendnis:" ) ) return SettleConfession( t.Id[12..], first );
 		switch ( t.Id )
 		{
 			case "bitte":

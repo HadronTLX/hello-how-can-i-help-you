@@ -38,6 +38,7 @@ public sealed class CatActor : Component
 		}
 		else if ( G.Phase == Phase.Night )
 		{
+			if ( G.CatCalls ) { Position = new( 166, 92, 0 ); Sprite.Enabled = true; Sprite.Image = "textures/world/gisela_sit.png"; Sprite.WorldPosition = Position + Vector3.Up * Size * .485f; Turn( Sprite ); return; }
 			OnBed = G.Player.IsUpstairs; Position = OnBed ? Bed : Counter; pose = r.CatSick ? "sick" : r.CatHungry ? "sit" : r.CanPet ? "sleep" : "purr";
 		}
 		else

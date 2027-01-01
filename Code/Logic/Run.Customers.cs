@@ -43,10 +43,18 @@ public sealed partial class Run
 		if ( VisitCount > 1 && !v.Gift && v.Behaviour != Behaviour.Odd && Chance( .14 ) ) v.Line = Pick( DoubleTalk.Witness );
 		if ( Day >= 3 && !Late && !v.Gift && v.Behaviour != Behaviour.Odd && Chance( .22 ) && sighted.Add( p.Id ) ) { v.Line = Lore.Sightings[p.Id]; Facts.Add( (Day, p.Id, "Hat jemanden gesehen, der genauso aussah.") ); }
 		if ( Late && !told.Contains( p.Id ) && Lore.Losses.TryGetValue( p.Id, out var loss ) ) { v.Line = loss.Greeting; v.Behaviour = Behaviour.Habit; v.Look = "base"; v.Note = null; return v; }
+		// jemand, bei dem die Nerven durch sind: sieht aus wie ein Anzeichen
+		if ( v.Behaviour != Behaviour.Odd && !v.Gift && Day > 1 && broken.Count < 6 && Chance( .1 + Math.Min( .1, Threat * .002 ) ) && !broken.Contains( p.Id ) )
+		{
+			broken.Add( p.Id ); var b = Breakdowns.All.Where( x => !(p.Bald && x.Where == Part.Hair) && !shownBreaks.Contains( x ) ).OrderBy( _ => rng.Next() ).FirstOrDefault() ?? Pick( Breakdowns.All );
+			if ( p.Bald && b.Where == Part.Hair ) b = Breakdowns.All[3]; shownBreaks.Add( b ); v.Breakdown = b; v.Look = b.Look; v.Line = b.Line; v.Note = b.Note; v.Cart[rng.Next( v.Cart.Count )].Answer = b.Answer; return v;
+		}
 		// harmloser Verdachtsmoment
 		if ( v.Behaviour != Behaviour.Odd && Day > 1 && Chance( .16 ) ) { AddOnce( v, p.Alibi.Product, p.Alibi.Answer ); v.Look = p.Alibi.Look; }
 		return v;
 	}
+
+	readonly HashSet<string> broken = new(); readonly HashSet<Breakdown> shownBreaks = new();
 
 	void AddOnce( Visit v, string id, string answer )
 	{
@@ -116,7 +124,7 @@ public sealed partial class Run
 	public void Serve( Visit v )
 	{
 		if ( v.Outcome != Outcome.Open ) return;
-		v.Outcome = Outcome.Served; Money += v.Total + v.Tip; History.Add( (Day, v) );
+		v.Outcome = Outcome.Served; Money += v.Total + v.Tip; History.Add( (Day, v) ); if ( v.Poor && !v.Walker ) { Feel( v, -1 ); deeds.Add( string.Format( Prices.Deed, v.Person.Name ) ); }
 		if ( v.Walker )
 		{
 			Fed++; Threat += 6f; if ( v.FlawFound ) { Nerve( -1 ); Deed( string.Format( Pick( Mirror.Knowing ), v.Person.Name ), 1 ); }   // man wusste es
@@ -131,8 +139,8 @@ public sealed partial class Run
 	public void Report( Visit v )
 	{
 		if ( v.Outcome != Outcome.Open ) return;
-		v.Outcome = Outcome.Reported; History.Add( (Day, v) ); Gone.Add( v.Person.Id );
+		v.Outcome = Outcome.Reported; History.Add( (Day, v) ); Gone.Add( v.Person.Id ); searches.Add( new() { Id = v.Person.Id, Due = Day + 1, Walker = v.Walker } );
 		if ( v.Walker ) { Caught++; Threat = Math.Max( 0, Threat - 3 ); Relics.Add( v.Person.Id ); }
-		else { Innocents++; Deed( string.Format( Pick( Mirror.Innocent ), v.Person.Name ), 1 ); Nerve( TrustLevel( v.Person.Id ) >= 2 ? -3 : -2 ); }
+		else { Innocents++; Deed( string.Format( v.Breakdown is null ? Pick( Mirror.Innocent ) : Breakdowns.Deed, v.Person.Name ), 1 ); Nerve( TrustLevel( v.Person.Id ) >= 2 ? -3 : -2 ); }
 	}
 }

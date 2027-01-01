@@ -53,7 +53,7 @@ public sealed class NightMood : Component
 	protected override void OnUpdate()
 	{
 		if ( !Awake ) return; if ( G?.Run is null ) { End(); return; }
-		if ( G.Phase is not (Phase.Visit or Phase.Cat or Phase.Dream) ) { End(); return; }
+		if ( G.Phase is not (Phase.Visit or Phase.Cat or Phase.Dream or Phase.Paralysis) ) { End(); return; }
 		V.Intensity = MathX.Lerp( V.Intensity, .55f, Time.Delta ); N.Intensity = .03f; A.Scale = aberration;
 		if ( dream ) { Bed.LightColor = normal[Bed] * .3f; Kitchen.LightColor = Bath.LightColor = Laptop.LightColor = Color.Black; return; }
 
