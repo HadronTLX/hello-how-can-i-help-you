@@ -4,10 +4,10 @@ Ein Horrorspiel für s&box: Du bist Kassierer. Jeder kauft ein, aber nicht jeder
 
 ## Spielen
 
-1. [s&box](https://sbox.game) und **Half-Life 2** über Steam installieren (Fernseher und Regalwaren kommen aus Half-Life 2 und liegen nicht in diesem Repository).
+1. [s&box](https://sbox.game) über Steam installieren. **Half-Life 2** ist empfohlen, aber nicht nötig: Fernseher und einige Regalwaren kommen von dort. Fehlt es, baut das Spiel eigene.
 2. Repository klonen oder als ZIP laden.
-3. `hello_how_can_i_help_you.sbproj` im s&box-Editor öffnen. Der erste Start dauert ein paar Minuten.
-4. `scenes/shop.scene` öffnen und Play drücken.
+3. `hello_how_can_i_help_you.sbproj` im s&box-Editor öffnen und online bleiben: Beim ersten Start werden 14 Modelle heruntergeladen (Regale, Theke, Häuser, Laternen). Das dauert ein paar Minuten, so lange sieht man einfache Ersatzmodelle.
+4. `scenes/shop.scene` öffnen und Play drücken. Fehlt etwas, steht es im Hauptmenü.
 
 ## Steuerung
 
@@ -44,6 +44,7 @@ Im s&box-Editor: Project, Export. Symbol: `art_source/icon.ico`, Startbild: `art
 - `Code/Logic/Nature.cs`: wer Fragen mag, wer Ruhe will, und was dann im Notizbuch steht
 - `Code/World/GameMenu.cs`, `Code/UI/MenuView.razor`: Vorspann, Hauptmenü, Pause, Einstellungen
 - `Code/World/Controls.cs`, `Code/UI/PadNav.cs`: Controller
+- `Code/World/Substitutes.cs`: Ersatz für Modelle, die auf einem Rechner fehlen
 - `Code/World/NightMood.cs`: Aufwachen um 3:17, Dunst und Licht
 - `Code/World/StairsHaunt.cs`: die langen Treppen in der Nacht
 - `Code/Logic/Gisela.cs`: Gisela, die Katze

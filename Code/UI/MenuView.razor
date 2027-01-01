@@ -23,6 +23,7 @@
 				<div class="btn" onclick=@(() => M.Go( MenuPage.Controls ))>Steuerung</div>
 				<div class="btn" onclick=@Game.Close>Beenden</div>
 			</div>
+			@if ( Substitutes.Note( G.Scene ) is { Length: > 0 } hint ) { <label class="hint">@hint</label> }
 			@if ( G.Review ) { <div class="review-row"><label>Nur ansehen:</label>@foreach ( var d in new[] { 1, 3, 8 } ) { <div class="btn small" onclick=@(() => G.ReviewNight( d ))>@($"Nacht {d}")</div> }</div> }
 		}
 		else if ( M.Page == MenuPage.Pause )

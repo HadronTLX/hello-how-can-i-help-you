@@ -1,25 +1,62 @@
 /// <summary>
-/// Ersatz für die Modelle aus Half-Life 2. In der eigenen exe gibt es sie nicht (s&amp;box packt sie nicht ein, und sie
-/// gehören Valve), genauso wenig bei jemandem ohne Half-Life 2. Dann baut das Spiel die Dinge selbst aus Quadern
-/// und s&amp;box-Modellen. Sind die Originale da, passiert hier nichts.
+/// Ersatz für Modelle, die auf einem Rechner fehlen: Half-Life 2 ist nicht installiert (oder es ist die eigene exe, dort
+/// gibt es diese Modelle nie, sie gehören Valve), oder s&amp;box hat die Cloud-Modelle noch nicht heruntergeladen.
+/// Dann baut das Spiel die Dinge selbst aus Quadern und s&amp;box-Modellen, auch im Editor. Sind die Originale da,
+/// passiert nichts. Kommen sie später an, verschwindet der Ersatz wieder.
 /// </summary>
 public static class Substitutes
 {
-	const string Hl2 = "mount://hl2/models/";
-	/// <summary>Wie viele Modelle beim letzten Mal ersetzt wurden.</summary>
-	public static int Count { get; private set; }
+	sealed record Swap( ModelRenderer Renderer, string Path, GameObject Root );
+	static readonly Dictionary<Scene, List<Swap>> swaps = new();
 
-	/// <summary>force = auch ersetzen, wenn das Original da ist (zum Ansehen).</summary>
-	public static void Apply( Scene scene, bool force = false )
+	/// <summary>Was fehlt, für das Hauptmenü. Leer, wenn alles da ist.</summary>
+	public static string Note( Scene scene )
 	{
-		Count = 0;
+		if ( Application.IsStandalone || !swaps.TryGetValue( scene, out var l ) || l.Count == 0 ) return "";
+		var hl2 = l.Any( x => IsHl2( x.Path ) ); var cloud = l.Any( x => !IsHl2( x.Path ) );
+		return (hl2 ? "Half-Life 2 nicht gefunden. Das Spiel benutzt eigene Modelle. " : "") + (cloud ? "Einige Modelle von s&box fehlen noch. Bitte online bleiben, sie werden geladen." : "");
+	}
+	static bool IsHl2( string path ) => path.StartsWith( "mount:" );
+	public static int Count( Scene scene ) => swaps.TryGetValue( scene, out var l ) ? l.Count : 0;
+
+	/// <summary>Fehlende Modelle suchen und ersetzen. force = auch ersetzen, wenn das Original da ist (zum Ansehen).</summary>
+	public static void Check( Scene scene, bool force = false )
+	{
+		foreach ( var gone in swaps.Keys.Where( x => !x.IsValid() ).ToList() ) swaps.Remove( gone );
+		if ( !swaps.TryGetValue( scene, out var list ) ) swaps[scene] = list = new();
+		list.RemoveAll( x => !x.Renderer.IsValid() ); var before = list.Count;
 		foreach ( var r in scene.Components.GetAll<ModelRenderer>( FindMode.EverythingInSelfAndDescendants ).ToList() )
 		{
-			var path = r.Model?.Name ?? ""; if ( !path.StartsWith( Hl2 ) || !force && !r.Model.IsError ) continue;
-			var name = path[(path.LastIndexOf( '/' ) + 1)..].Split( '.' )[0]; r.Enabled = false; Count++; Build( name, r.GameObject );
+			if ( r.Model is not { } m || !m.IsError && !(force && Known( m.Name )) || list.Any( x => x.Renderer == r ) ) continue;
+			// NotSaved: Der Ersatz darf nie in der Szenendatei landen
+			var root = new GameObject( r.GameObject, true, "Ersatz" ); root.Flags |= GameObjectFlags.NotSaved | GameObjectFlags.Hidden; root.LocalPosition = 0; root.LocalRotation = Rotation.Identity; root.LocalScale = 1;
+			list.Add( new( r, m.Name, root ) ); Build( Short( m.Name ), root );
 		}
-		if ( Count > 0 ) Log.Info( $"Half-Life 2 fehlt: {Count} Modelle ersetzt." );
+		if ( list.Count > before ) Log.Info( $"{list.Count - before} Modelle fehlen und sind ersetzt: {string.Join( ", ", list.Skip( before ).Select( x => Short( x.Path ) ).Distinct() )}" );
+		Hide( scene );
 	}
+
+	/// <summary>Das ERROR-Modell unsichtbar machen, ohne die Szene zu verändern. Jeden Frame, sonst taucht es wieder auf.</summary>
+	public static void Hide( Scene scene )
+	{
+		if ( !swaps.TryGetValue( scene, out var list ) ) return;
+		foreach ( var x in list ) if ( x.Renderer.IsValid() && x.Renderer.SceneObject is { } o && o.IsValid() ) o.RenderingEnabled = false;
+	}
+
+	/// <summary>Sind die Originale inzwischen da? Dann den Ersatz wegräumen.</summary>
+	public static void Retry( Scene scene )
+	{
+		if ( !swaps.TryGetValue( scene, out var list ) ) return;
+		foreach ( var g in list.Where( x => x.Renderer.IsValid() ).GroupBy( x => x.Path ).ToList() )
+		{
+			var m = Model.Load( g.Key ); if ( m is null || m.IsError ) continue;
+			foreach ( var x in g.ToList() ) { x.Renderer.Model = m; if ( x.Renderer.SceneObject is { } o && o.IsValid() ) o.RenderingEnabled = true; if ( x.Root.IsValid() ) x.Root.Destroy(); list.Remove( x ); }
+			Log.Info( $"Modell ist jetzt da: {g.Key}" );
+		}
+	}
+
+	static string Short( string path ) => path[(path.LastIndexOf( '/' ) + 1)..].Split( '.' )[0];
+	static bool Known( string path ) => path.StartsWith( "mount:" ) || path.Contains( "rust_props/" ) || path.Contains( "vista/" ) || path.Contains( "sbox_props/" ) || path.Contains( "terraced_houses/" );
 
 	static readonly Color Card = new( .55f, .42f, .28f ), Steel = new( .5f, .52f, .5f ), Dark = new( .12f, .12f, .13f );
 	static Material Wood => Material.Load( "materials/sbox/trimsheets/wood/wood_trim_polished.vmat" );
@@ -34,14 +71,40 @@ public static class Substitutes
 	/// <summary>s&amp;box-Modell in die Höhe des Originals bringen, Unterkante bei bottom.</summary>
 	static void Prop( GameObject on, string model, float bottom, float height, Color tint )
 	{
-		var m = Model.Load( $"models/{model}.vmdl" ); var k = height / m.Bounds.Size.z; var go = new GameObject( on, true, "Ersatz" ); go.LocalScale = k; go.LocalRotation = Rotation.Identity; go.LocalPosition = Vector3.Up * (bottom - m.Bounds.Mins.z * k);
+		var m = Model.Load( $"models/{model}.vmdl" ); if ( m.IsError ) { Box( on, Vector3.Up * (bottom + height * .4f), new( height * .36f, height * .36f, height * .8f ), Plain, new( .35f, .3f, .2f ) ); Box( on, Vector3.Up * (bottom + height * .9f), new( height * .16f, height * .16f, height * .2f ), Plain, Dark ); return; }
+		var k = height / m.Bounds.Size.z; var go = new GameObject( on, true, "Ersatz" ); go.LocalScale = k; go.LocalRotation = Rotation.Identity; go.LocalPosition = Vector3.Up * (bottom - m.Bounds.Mins.z * k);
 		var r = go.Components.Create<ModelRenderer>(); r.Model = m; r.Tint = tint;
 	}
+
+	static Material Brick => Material.Load( "materials/sbox/wall/concrete_rough_a.vmat" );
+	static void House( GameObject o, float x, float y, float z ) { Box( o, Vector3.Up * z * .5f, new( x, y, z ), Brick, new( .2f, .2f, .23f ), 900 ); Box( o, Vector3.Up * (z + 40), new( x * .5f, y * .5f, 90 ), Brick, new( .14f, .14f, .16f ), 900 ); }
 
 	static void Build( string name, GameObject o )
 	{
 		switch ( name )
 		{
+			// ---- Cloud-Modelle von s&box
+			case "supermarket_shelves_a":
+				Box( o, new( 0, 2.2f, 50 ), new( 120, 2, 100 ), Metal, new( .72f, .74f, .7f ), 48 );
+				foreach ( var z in new[] { 5f, 24, 42, 60, 79 } ) Box( o, new( 0, 14.6f, z ), new( 119, 26, 1.4f ), Metal, new( .85f, .87f, .83f ), 48 );
+				foreach ( var x in new[] { -59.4f, 59.4f } ) Box( o, new( x, 8, 50 ), new( 1.2f, 13, 100 ), Metal, Steel, 48 );
+				break;
+			case "supermarket_counter_a": Box( o, new( 0, 0, 19 ), new( 80, 38, 38 ), Wood, new( .62f, .56f, .46f ) ); Box( o, new( 0, 0, 39 ), new( 80.2f, 42, 2 ), Metal, new( .3f, .31f, .33f ) ); break;
+			case "supermarket_magazine_stand_a":
+				Box( o, new( 2, 0, 44 ), new( 2, 31, 88 ), Metal, Steel );
+				for ( var n = 0; n < 5; n++ ) { Box( o, new( 15 - n * 2.4f, 0, 10 + n * 16 ), new( 8, 31, 1 ), Metal, Steel ); Box( o, new( 18 - n * 2.4f, 0, 13 + n * 16 ), new( .8f, 30, 6 ), Plain, n % 2 == 0 ? new( .5f, .2f, .16f ) : new( .2f, .3f, .42f ) ); }
+				break;
+			case "beer_bottle": Box( o, new( 0, 0, 2.8f ), new( 2.3f, 2.3f, 5.6f ), Plain, new( .3f, .18f, .08f ) ); Box( o, new( 0, 0, 7.3f ), new( 1, 1, 3.4f ), Plain, new( .3f, .18f, .08f ) ); Box( o, new( 0, 0, 2.8f ), new( 2.4f, 2.4f, 2.4f ), Plain, new( .8f, .76f, .62f ) ); break;
+			case "street_lamp_short": Box( o, new( 0, 0, 142 ), new( 7, 7, 285 ), Metal, Dark ); Box( o, new( 46, 0, 284 ), new( 94, 4, 4 ), Metal, Dark ); Box( o, new( 84, 0, 281 ), new( 28, 11, 5 ), Metal, Steel ); break;
+			case "terrace_houses_03": Box( o, new( 18, 0, 200 ), new( 800, 1873, 400 ), Brick, new( .5f, .34f, .28f ), 256 ); Box( o, new( 18, 0, 420 ), new( 840, 1873, 40 ), Brick, new( .2f, .19f, .2f ), 256 ); foreach ( var y in new[] { -700f, -230, 240, 710 } ) Box( o, new( 18, y, 476 ), new( 60, 90, 80 ), Brick, new( .42f, .28f, .24f ), 128 ); break;
+			case "vista_tower_01": House( o, 515, 515, 6305 ); break;
+			case "vista_tower_02": House( o, 1300, 1900, 3920 ); break;
+			case "vista_tower_03": case "vista_tower_05": House( o, 2040, 2040, 4100 ); break;
+			case "vista_tower_04": House( o, 1870, 1250, 5256 ); break;
+			case "vista_flat_01": House( o, 1920, 1216, 2496 ); break;
+			case "vista_flat_02": House( o, 1152, 1856, 2304 ); break;
+			case "vista_flat_03": House( o, 1280, 1376, 2448 ); break;
+			// ---- Half-Life 2
 			case "popcan01a": Prop( o, "sbox/kitchen/cola_can/cola_can", -3.7f, 7.3f, Color.White ); break;
 			case "garbage_metalcan001a": Prop( o, "sbox/kitchen/packaged_food/can_long", -3.9f, 8, Color.White ); break;
 			case "metal_paintcan001a": Prop( o, "sbox/kitchen/packaged_food/can_long", -6.8f, 13.4f, new( .8f, .75f, .7f ) ); break;
@@ -75,5 +138,18 @@ public static class Substitutes
 				break;
 			case "traincar_rack001": foreach ( var x in new[] { -9f, -3, 3, 9 } ) Box( o, new( x + 2, 0, -1 ), new( 1, 121, 1 ), Metal, Steel ); foreach ( var y in new[] { -58f, 0, 58 } ) Box( o, new( 2, y, -2 ), new( 24, 1.4f, 1.4f ), Metal, Steel ); break;
 		}
+	}
+}
+
+/// <summary>Sucht in jeder Szene nach fehlenden Modellen, im Spiel und im Editor.</summary>
+public sealed class SubstituteSystem : GameObjectSystem<SubstituteSystem>
+{
+	RealTimeUntil check = 0, retry = 10; RealTimeSince born = 0;
+	public SubstituteSystem( Scene scene ) : base( scene ) => Listen( Stage.FinishUpdate, 100, Tick, "Ersatz fuer fehlende Modelle" );
+	void Tick()
+	{
+		if ( check ) { check = 2; Substitutes.Check( Scene ); } else Substitutes.Hide( Scene );
+		// Downloads kommen in den ersten Minuten an. In der exe gibt es keine.
+		if ( retry && born < 900 && !Application.IsStandalone ) { retry = 10; Substitutes.Retry( Scene ); }
 	}
 }
